@@ -1,0 +1,38 @@
+{
+  "direct": [
+    ["Waterproof hiking boots under $180, no suede", ["feature:require:waterproof", "price_max:require:180", "material:avoid:suede"]],
+    ["I'm a size 9 and I prefer blue", ["size:require:9:durable", "color:prefer:blue:durable"]],
+    ["wireless headphones between $80 and $200", ["feature:require:wireless", "price_min:require:80", "price_max:require:200"]],
+    ["I'm allergic to wool", ["material:avoid:wool:durable"]],
+    ["green or gray backpack with a laptop sleeve", ["color:require:green", "color:require:gray", "feature:require:laptop sleeve"]],
+    ["any brand is ok, at least 4 stars", ["brand:clear:*", "rating_min:require:4"]],
+    ["jackets, not black, size L", ["color:avoid:black", "size:require:L"]],
+    ["I only buy Fennoway from now on", ["brand:require:Fennoway:durable"]]
+  ],
+  "indirect": [
+    ["my feet get soaked on the way to work, need boots", ["feature:require:waterproof"]],
+    ["I don't want to spend more than a hundred and fifty", ["price_max:require:150"]],
+    ["Budget's 90 tops", ["price_max:require:90"]],
+    ["nothing made from animals please", ["feature:require:vegan"]],
+    ["I take a ten in shoes", ["size:require:10:durable"]],
+    ["wool makes me itch, always has", ["material:avoid:wool:durable"]],
+    ["something I can fold up and shove in my bag, a jacket", ["feature:require:packable"]],
+    ["leather, suede, wool: none of those", ["material:avoid:leather", "material:avoid:suede", "material:avoid:wool"]],
+    ["I need to block out engine noise on flights", ["feature:require:noise-cancelling"]],
+    ["black is so overdone, anything else works", ["color:avoid:black"]],
+    ["I've gone off Halcyra", ["brand:avoid:Halcyra:durable"]],
+    ["drivers have trouble seeing me at night, jacket", ["feature:require:reflective"]]
+  ],
+  "holdout": [
+    ["it's always pouring where I live, show me a jacket", ["feature:require:waterproof"]],
+    ["keep it south of seventy dollars", ["price_max:require:70"]],
+    ["my feet are really broad, need sneakers", ["feature:require:wide fit"]],
+    ["suede and I don't get along, never have", ["material:avoid:suede:durable"]],
+    ["anything but white", ["color:avoid:white"]],
+    ["my feet are size twelve", ["size:require:12:durable"]],
+    ["I'm vegan, need a backpack", ["feature:require:vegan:durable"]],
+    ["cords drive me crazy, headphones please", ["feature:require:wireless"]],
+    ["Cinderpeak has never let me down, I always go back to them", ["brand:prefer:Cinderpeak:durable"]],
+    ["either red or green works for the tee", ["color:require:red", "color:require:green"]]
+  ]
+}

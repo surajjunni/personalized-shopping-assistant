@@ -1,0 +1,66 @@
+{
+  "config": {
+    "llm": "rules",
+    "neural": false,
+    "only_understanding": false
+  },
+  "understanding": {
+    "direct": {
+      "cases": 8,
+      "exact": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "answered_by_rules": 8,
+      "median_ms": 0.2
+    },
+    "indirect": {
+      "cases": 12,
+      "exact": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "answered_by_rules": 12,
+      "median_ms": 0.2
+    },
+    "holdout": {
+      "cases": 10,
+      "exact": 0.1,
+      "precision": 0.33,
+      "recall": 0.18,
+      "answered_by_rules": 10,
+      "median_ms": 0.2
+    }
+  },
+  "retrieval_precision_at_10": {
+    "bm25": 0.64,
+    "dense": 0.58,
+    "hybrid": 0.64
+  },
+  "match_found_rate": {
+    "filter_first": 1.0,
+    "search_first": 0.19
+  },
+  "supersession_accuracy": {
+    "1 statements": {
+      "versioned": 1.0,
+      "similarity_only": 1.0
+    },
+    "2 statements": {
+      "versioned": 1.0,
+      "similarity_only": 0.5
+    },
+    "4 statements": {
+      "versioned": 1.0,
+      "similarity_only": 0.27
+    },
+    "8 statements": {
+      "versioned": 1.0,
+      "similarity_only": 0.12
+    }
+  },
+  "constraint_safety": {
+    "products_shown": 1243,
+    "violations": 0,
+    "turn_ms_p50": 0.4,
+    "turn_ms_p95": 1.9
+  }
+}
