@@ -8,7 +8,7 @@ dependencies = ["pydantic>=2", "numpy>=1.26"]
 [project.optional-dependencies]
 anthropic = ["anthropic>=2.25"]
 neural = ["fastembed>=0.4"]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "anthropic>=2.25"]  # anthropic: the adapter tests use its error types
 
 [build-system]
 requires = ["hatchling"]
