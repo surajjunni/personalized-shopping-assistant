@@ -18,5 +18,6 @@ The specs are the source of truth. The order of work is **spec → test → code
 | [006-llm-providers](006-llm-providers.md) | The adapter that lets any LLM plug in |
 | [007-real-catalogs](007-real-catalogs.md) | Product data with gaps, and measuring search on real queries |
 | [008-confirmation](008-confirmation.md) | Asking before saving, or acting on an uncertain brand |
+| [009-web-ui](009-web-ui.md) | The local web page and its API |
 
-Out of scope for v1: checkout and payment, authentication, a web UI, learning from clicks or purchases, model training.
+Out of scope for v1: checkout and payment, authentication, learning from clicks or purchases, model training.

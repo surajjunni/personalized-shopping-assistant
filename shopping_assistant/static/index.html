@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping assistant</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Shopping assistant</h1>
+  <span id="about"></span>
+  <button id="show-memory" class="quiet" type="button" aria-expanded="false" aria-controls="memory">Memory <span id="count"></span></button>
+  <button id="new" class="quiet" type="button">New chat</button>
+</header>
+<div id="layout">
+  <main>
+    <div id="log" role="log" aria-label="Conversation" tabindex="0"></div>
+    <div id="dock">
+      <div id="filters" aria-label="Active filters" hidden></div>
+      <form id="form">
+        <label class="sr" for="message">Message</label>
+        <textarea id="message" rows="1" maxlength="1000" placeholder="What are you looking for?" autocomplete="off"></textarea>
+        <button id="send" type="submit">Send</button>
+      </form>
+    </div>
+  </main>
+  <aside id="memory" aria-label="What I remember">
+    <h2>Saved about you</h2>
+    <ul id="saved"></ul>
+    <p id="none">Nothing yet. When you mention something lasting, like your size, I'll ask before saving it.</p>
+    <section id="visit-part" hidden>
+      <h2>This chat only</h2>
+      <ul id="visit"></ul>
+    </section>
+    <button id="erase" class="quiet danger" type="button">Delete everything</button>
+  </aside>
+</div>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Delete everything about you?</h2>
+  <p>This permanently deletes your saved preferences, their history and every open chat. It can't be undone.</p>
+  <form method="dialog">
+    <button value="cancel" class="quiet" autofocus>Keep</button>
+    <button value="erase" class="danger solid">Delete everything</button>
+  </form>
+</dialog>
+</body>
+</html>

@@ -4,7 +4,7 @@ A conversational shopping assistant that remembers what you like, notices when y
 
 An LLM is used to understand messages. Ordinary code handles filters, memory, ranking and routing, so those parts are predictable and testable. It runs on your own machine with [Ollama](https://ollama.com), and any other LLM can be plugged in.
 
-> **Status:** working prototype. It ships with a small synthetic catalog and can load 42,994 real furniture products. No checkout, login or web UI.
+> **Status:** working prototype. It ships with a small synthetic catalog and can load 42,994 real furniture products. It has a terminal chat and a local web page. No checkout or login.
 
 ```
 you> I'm a size 10 and I never wear leather
@@ -30,16 +30,23 @@ Needs Python 3.10+ and, for the default setup, Ollama.
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ollama pull qwen3.5:9b
-python -m shopping_assistant --trace
+python -m shopping_assistant.web        # web page, opens in your browser
+python -m shopping_assistant --trace    # or chat in the terminal
 ```
 
 The first start downloads a 67 MB embedding model. Add `--basic-search` to skip it.
+
+### The web page
+
+It shows products as cards, and every active filter as a chip you can remove. Chips say whether a filter comes from this search, this chat or your saved preferences. A side panel lists what is saved about you, in your own words, with a button to remove each item or delete everything.
+
+The page works only on your own computer: the server refuses other addresses and other sites, because there is no login. It uses port 8765 unless you pass `--port`. The options below work for both the page and the terminal.
 
 ### With real products
 
 ```bash
 python -m shopping_assistant.wands --db wands.db   # downloads WANDS, about 96 MB
-python -m shopping_assistant --db wands.db         # first start embeds the catalog, about 10 minutes on an M5
+python -m shopping_assistant.web --db wands.db     # first start embeds the catalog, about 10 minutes on an M5
 ```
 
 [WANDS](https://github.com/wayfair/WANDS) is a furniture dataset published by Wayfair under the MIT license. It has no prices, brands or stock levels. Prices and brands are shown as unknown, not made up, and every product is treated as available.
@@ -163,5 +170,6 @@ Load products with `Catalog.upsert` and `Catalog.set_offer`, then call `HybridIn
 
 - Vector search is a linear scan. It takes about 10 ms for 43,000 products and stays usable to a few hundred thousand. Use a vector database beyond that.
 - The search benchmark covers furniture only.
-- Anyone who can run the CLI can use any `--user`. Add real authentication before serving other people.
+- Anyone who can use your computer account can use any `--user`. Add real authentication before serving other people.
+- The web page handles one message at a time, and open chats are lost when the server stops. Saved preferences are kept.
 - English only.

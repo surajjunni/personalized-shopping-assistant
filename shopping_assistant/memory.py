@@ -108,6 +108,13 @@ class PreferenceMemory:
                 touched.append(p)
         return touched
 
+    def drop(self, user: str, slot: str, value: str, polarity: str, scope: str) -> bool:
+        """Stop using exactly this preference. Returns whether it was there."""
+        with self.conn:
+            return bool(self.conn.execute(
+                "UPDATE preferences SET valid_to=? WHERE user_id=? AND slot=? AND value=? AND polarity=? AND scope=? AND valid_to IS NULL",
+                (self.clock(), user, slot, value, polarity, scope)).rowcount)
+
     def retract_all(self, user: str) -> int:
         with self.conn:
             return self.conn.execute("UPDATE preferences SET valid_to=? WHERE user_id=? AND valid_to IS NULL",

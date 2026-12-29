@@ -116,5 +116,6 @@ class Card:
 class Reply:
     text: str
     cards: list[Card] = field(default_factory=list)
+    listing: str = ""  # the part of `text` that describes the cards, so a UI can draw them instead
     ask: str = ""  # a follow-up question, dropped if a more important one is pending
     trace: dict = field(default_factory=dict)

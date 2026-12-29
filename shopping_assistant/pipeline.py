@@ -71,6 +71,18 @@ class Assistant:
         session.turns += [("shopper", message), ("assistant", reply.text)]
         return reply
 
+    def drop_filter(self, session: Session, slot: str, value: str) -> Reply:
+        """Search again without one filter. A saved preference is only set aside for this search (WEB-3)."""
+        started, trace = time.perf_counter(), {"understood_by": "click"}
+        session.constraints = [c for c in session.constraints if (c.slot, c.value) != (slot, value)]
+        session.masks.add((slot, value))
+        reply = self._search(session, TurnFrame(intent="search"), "", trace)
+        if reply.ask and not session.pending:
+            reply.text += "\n" + reply.ask
+        trace["ms"] = round((time.perf_counter() - started) * 1000, 1)
+        reply.trace = trace
+        return reply
+
     def _turn(self, session: Session, message: str, trace: dict, unsaved: Optional[list[SlotOp]] = None) -> Reply:
         checked = check_frame(self._extract(session, message, trace), message, self.vocab)
         frame = checked.frame
@@ -319,7 +331,8 @@ class Assistant:
             order = SIZES[SIZE_GROUP.get(p.category, "")]
             lines.append(f"{p.name}: {', '.join([c.offer.price_label(), *p.summary(), p.rated()])}. "
                          + ("In stock." if sizes == ["one size"] else f"In stock: {', '.join(sorted(sizes, key=order.index)) or 'none'}."))
-        return Reply("\n".join(lines), cards)
+        listing = "\n".join(lines)
+        return Reply(listing, cards, listing)
 
     @staticmethod
     def _joined(old: str, new: str) -> str:
@@ -356,7 +369,8 @@ class Assistant:
         ask = ""
         if SIZE_GROUP.get(session.category or "") and not any(c.slot == "size" for c in constraints):
             ask = "What size? I'll check that it's in stock."
-        return Reply("\n".join([*notes, intro, *lines]), cards, ask)
+        listing = "\n".join(lines)
+        return Reply("\n".join([*notes, intro, listing]), cards, listing, ask)
 
     def _verify(self, ranked: list[Card], category: Optional[str], constraints: list[Constraint]) -> tuple[list[Card], dict[str, list[str]]]:
         """Re-read live data and re-check every hard constraint; refill from the ranking if something fails."""
@@ -430,7 +444,7 @@ def build_assistant(db: str = ":memory:", *, llm: str = "rules", write: bool = F
 
     llm is "rules" (no model) or a provider string such as "ollama:qwen3:8b".
     """
-    conn = sqlite3.connect(db)
+    conn = sqlite3.connect(db, check_same_thread=False)  # the web server uses it from several threads, one at a time
     catalog = Catalog(conn)
     if not conn.execute("SELECT 1 FROM products LIMIT 1").fetchone():
         seed_demo(catalog, per_category)
