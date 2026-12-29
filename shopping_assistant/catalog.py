@@ -19,11 +19,14 @@ SIZES = {"shoes": [str(n) for n in range(6, 14)], "clothing": ["XS", "S", "M", "
 # Avoiding the key also avoids the values (RET-7).
 MADE_OF = {"leather": ["suede"]}
 
+MAX_FILTER_CATEGORIES = 50  # beyond this, category is a search term and not a filter (CAT-8)
+ATTRS = ("brand", "color", "material", "feature")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products(
   id TEXT PRIMARY KEY, name TEXT, category TEXT, brand TEXT, color TEXT, material TEXT,
   description TEXT, rating REAL, reviews INTEGER);
-CREATE TABLE IF NOT EXISTS product_features(product_id TEXT, feature TEXT, PRIMARY KEY(product_id, feature));
+CREATE TABLE IF NOT EXISTS product_attrs(product_id TEXT, slot TEXT, value TEXT, PRIMARY KEY(product_id, slot, value));
 CREATE TABLE IF NOT EXISTS live_price(product_id TEXT PRIMARY KEY, price REAL);
 CREATE TABLE IF NOT EXISTS live_stock(product_id TEXT, size TEXT, qty INTEGER, PRIMARY KEY(product_id, size));
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
@@ -36,13 +39,15 @@ class Catalog:
         conn.executescript(SCHEMA)
 
     # --- writes ---
+    def _put(self, p: Product) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO products VALUES(?,?,?,?,?,?,?,?,?)",
+                          (p.id, p.name, p.category, p.brand, p.color, p.material, p.description, p.rating, p.reviews))
+        self.conn.execute("DELETE FROM product_attrs WHERE product_id=?", (p.id,))
+        self.conn.executemany("INSERT INTO product_attrs VALUES(?,?,?)", [(p.id, s, v) for s in ATTRS for v in sorted(p.values(s))])
+
     def upsert(self, p: Product) -> None:
         with self.conn:
-            self.conn.execute(
-                "INSERT OR REPLACE INTO products VALUES(?,?,?,?,?,?,?,?,?)",
-                (p.id, p.name, p.category, p.brand, p.color, p.material, p.description, p.rating, p.reviews))
-            self.conn.execute("DELETE FROM product_features WHERE product_id=?", (p.id,))
-            self.conn.executemany("INSERT INTO product_features VALUES(?,?)", [(p.id, f) for f in p.features])
+            self._put(p)
 
     def set_offer(self, product_id: str, price: Optional[float] = None, stock: Optional[dict[str, int]] = None) -> None:
         with self.conn:
@@ -51,19 +56,28 @@ class Catalog:
             for size, qty in (stock or {}).items():
                 self.conn.execute("INSERT OR REPLACE INTO live_stock VALUES(?,?,?)", (product_id, size, qty))
 
+    def bulk_load(self, rows: Iterable[tuple[Product, Optional[float], dict[str, int]]]) -> None:
+        """Load many (product, price or None, stock) rows in one transaction."""
+        with self.conn:
+            for p, price, stock in rows:
+                self._put(p)
+                self.conn.execute("INSERT OR REPLACE INTO live_price VALUES(?,?)", (p.id, price))
+                self.conn.executemany("INSERT OR REPLACE INTO live_stock VALUES(?,?,?)", [(p.id, s, q) for s, q in stock.items()])
+
     # --- reads ---
     def products(self, ids: Optional[Iterable[str]] = None) -> dict[str, Product]:
         where, args = "", []
         if ids is not None:
             args = [json.dumps(list(ids))]
             where = " WHERE {} IN (SELECT value FROM json_each(?))"
-        feats = defaultdict(list)
-        sql = "SELECT product_id, feature FROM product_features" + where.format("product_id") + " ORDER BY feature"
-        for pid, f in self.conn.execute(sql, args):
-            feats[pid].append(f)
+        attrs = defaultdict(lambda: defaultdict(list))
+        sql = "SELECT product_id, slot, value FROM product_attrs" + where.format("product_id") + " ORDER BY value"
+        for pid, slot, value in self.conn.execute(sql, args):
+            attrs[pid][slot].append(value)
         rows = self.conn.execute(
             "SELECT id,name,category,brand,color,material,description,rating,reviews FROM products" + where.format("id"), args)
-        return {r[0]: Product(*r[:6], features=tuple(feats[r[0]]), description=r[6], rating=r[7], reviews=r[8]) for r in rows}
+        return {r[0]: Product(*r[:6], features=tuple(attrs[r[0]]["feature"]), description=r[6], rating=r[7], reviews=r[8],
+                              colors=tuple(attrs[r[0]]["color"]), materials=tuple(attrs[r[0]]["material"])) for r in rows}
 
     def offers(self, ids: Iterable[str]) -> dict[str, LiveOffer]:
         ids = json.dumps(list(ids))
@@ -76,11 +90,13 @@ class Catalog:
         return {pid: LiveOffer(price, stock[pid]) for pid, price in prices.items()}
 
     def vocabulary(self) -> dict[str, list[str]]:
-        v = {s: [r[0] for r in self.conn.execute(f"SELECT DISTINCT {s} FROM products ORDER BY 1")]
-             for s in ("category", "brand", "color", "material")}
-        v["feature"] = [r[0] for r in self.conn.execute("SELECT DISTINCT feature FROM product_features ORDER BY 1")]
+        v = {s: [r[0] for r in self.conn.execute("SELECT DISTINCT value FROM product_attrs WHERE slot=? ORDER BY 1", (s,))] for s in ATTRS}
+        v["category"] = [r[0] for r in self.conn.execute("SELECT DISTINCT category FROM products WHERE category<>'' ORDER BY 1")]
         v["size"] = SIZES["shoes"] + SIZES["clothing"]
         return v
+
+    def has_prices(self) -> bool:
+        return bool(self.conn.execute("SELECT 1 FROM live_price WHERE price IS NOT NULL LIMIT 1").fetchone())
 
     def eligible(self, category: Optional[str], constraints: Iterable[Constraint]) -> set[str]:
         """Ids that satisfy every hard constraint right now. 'prefer' constraints are ignored here.
@@ -96,15 +112,13 @@ class Catalog:
         for c in constraints:
             if c.polarity == "prefer":
                 continue
-            if c.slot in ("brand", "color", "material"):
-                if c.polarity == "avoid":
-                    sql.append(f"AND p.{c.slot}<>?"); args.append(c.value)
-                else:
+            if c.slot in ATTRS:
+                if c.polarity == "require" and c.slot != "feature":
                     any_of[c.slot].append(c.value)
-            elif c.slot == "feature":
-                neg = "NOT " if c.polarity == "avoid" else ""
-                sql.append(f"AND {neg}EXISTS(SELECT 1 FROM product_features f WHERE f.product_id=p.id AND f.feature=?)")
-                args.append(c.value)
+                else:
+                    neg = "NOT " if c.polarity == "avoid" else ""
+                    sql.append(f"AND {neg}EXISTS(SELECT 1 FROM product_attrs a WHERE a.product_id=p.id AND a.slot=? AND a.value=?)")
+                    args += [c.slot, c.value]
             elif c.slot == "size":
                 size = c.value
             elif c.slot == "price_max":
@@ -116,7 +130,8 @@ class Catalog:
             else:
                 raise ValueError(f"unknown slot {c.slot}")
         for slot, values in any_of.items():
-            sql.append(f"AND p.{slot} IN ({','.join('?' * len(values))})"); args += values
+            sql.append(f"AND EXISTS(SELECT 1 FROM product_attrs a WHERE a.product_id=p.id AND a.slot=? AND a.value IN ({','.join('?' * len(values))}))")
+            args += [slot, *values]
         stock = "AND EXISTS(SELECT 1 FROM live_stock s WHERE s.product_id=p.id AND s.qty>0"
         if size:
             stock += " AND s.size=?"; args.append(size)

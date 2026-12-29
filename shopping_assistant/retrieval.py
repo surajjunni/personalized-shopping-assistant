@@ -26,7 +26,8 @@ def tokens(text: str) -> list[str]:
 
 def index_text(p: Product) -> str:
     # No price or stock: those go stale the moment they are embedded.
-    return f"{p.name}. {p.category}. {p.color} {p.material}. {', '.join(p.features)}. {p.description}"
+    attrs = " ".join(sorted(p.values("color")) + sorted(p.values("material")))
+    return f"{p.name}. {p.category}. {attrs}. {', '.join(p.features)}. {p.description}"
 
 
 class Embedder(Protocol):

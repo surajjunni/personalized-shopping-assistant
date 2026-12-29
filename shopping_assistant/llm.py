@@ -28,16 +28,19 @@ How to fill the frame:
   - If the shopper names a brand, color or material that is not in the list, still output it as written, so they can be told.
 - search_text: the use, weather or style the shopper actually described, in a few catalog-style words. Leave it empty if they described none. Do not add qualities they did not mention, or repeat what ops cover.
 - product_refs: positions in the shown list that the message points to.
-- for_someone_else: true when shopping for another person, false when they return to shopping for themselves, otherwise null."""
+- new_search: true only when current_search is not empty and the shopper now wants a different kind of product.
+- for_someone_else: true when buying a gift or for a named other person's own use, false when they return to shopping for themselves, otherwise null. Furnishing a room in the shopper's home, such as a kids' bedroom, is null."""
 
 
 class LLMExtractor:
     def __init__(self, vocab: Vocabulary, provider: LLMProvider):
         self.provider = provider
-        self.system = EXTRACT_SYSTEM.format(vocab="\n".join(f"- {s}: {', '.join(v)}" for s, v in sorted(vocab.values.items())))
+        self.system = EXTRACT_SYSTEM.format(vocab="\n".join(f"- {s}: {', '.join(v)}" for s, v in sorted(vocab.values.items()) if v))
+        if vocab.type_words:
+            self.system += "\n\nThis store has too many categories to list. Always leave category null and put the kind of product (such as 'coffee table') in search_text."
 
     def extract(self, message: str, ctx: Context) -> TurnFrame:
-        state = {"current_category": ctx.category, "active_constraints": ctx.constraints,
+        state = {"current_category": ctx.category, "current_search": ctx.search_text, "active_constraints": ctx.constraints,
                  "shown_products": ctx.shown, "recent_turns": ctx.recent[-6:]}
         return self.provider.complete_json(self.system, f"<state>\n{json.dumps(state)}\n</state>\n<latest_message>\n{message}\n</latest_message>", TurnFrame)
 

@@ -32,6 +32,7 @@ class TurnFrame(BaseModel):
     search_text: str = Field("", description="Soft, descriptive needs to search for, e.g. 'rainy trail commute'")
     ops: list[SlotOp] = Field(default_factory=list)
     product_refs: list[int] = Field(default_factory=list, description="1-based positions in the last shown list")
+    new_search: bool = Field(False, description="True only if the shopper moves on to a different kind of product than the current search")
     for_someone_else: Optional[bool] = Field(None, description="True: shopping for another person. False: back to self. null: not mentioned")
 
 
@@ -70,14 +71,33 @@ class Product:
     description: str
     rating: float
     reviews: int
+    colors: tuple[str, ...] = ()     # every stated color; `color` is the main one, '' if unknown
+    materials: tuple[str, ...] = ()
+
+    def values(self, slot: str) -> set[str]:
+        """Everything the product states for a slot. Empty means the data does not say."""
+        if slot == "feature":
+            return set(self.features)
+        many = {"color": self.colors, "material": self.materials}.get(slot, ())
+        return {v for v in (getattr(self, slot), *many) if v}
+
+    def summary(self) -> list[str]:
+        look = " ".join(v for v in (self.color, self.material) if v)
+        return [x for x in (look, ", ".join(self.features)) if x]
+
+    def rated(self) -> str:
+        return f"rated {self.rating:g} from {self.reviews} reviews" if self.reviews else "no reviews yet"
 
 
 @dataclass
 class LiveOffer:
     """Read from the live tables at decision time, never from the search index."""
 
-    price: float
+    price: Optional[float]  # None: the catalog does not list one
     stock: dict[str, int]
+
+    def price_label(self) -> str:
+        return "price not listed" if self.price is None else f"${self.price:.2f}"
 
     @property
     def in_stock(self) -> bool:

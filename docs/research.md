@@ -20,3 +20,13 @@ Checked December 2026. "Read" means the paper or its abstract page was opened. "
 - **"Only 1 of 15 live shopping agents remembers across visits."** This comes from [Alhena](https://alhena.ai/blog/ai-agent-memory-across-sessions/), a vendor of such agents. No independent replication was found.
 - **"QMemBench."** No benchmark with this name was found. [MemConflict](https://arxiv.org/html/2605.20926) and [MemoryAgentBench](https://arxiv.org/html/2507.05257v3) are the closest matches.
 - **Not checked:** the DoorDash, TrueFoundry, Walmart, Wharton and CARE references.
+
+## What real product data changed
+
+Testing on [WANDS](https://github.com/wayfair/WANDS) overturned several choices that looked fine on the synthetic catalog:
+
+- A hard category filter dropped 33% of the products people rated Exact, and lowered nDCG@10 from 0.70 to 0.65 on queries that name a category.
+- Storing one color per product made a color filter drop 69% of them.
+- The offline embedder added nothing over keywords.
+- A 20% weight on star ratings undid more than half of the gain from neural search in the top four results.
+- A feature the LLM guessed, used as a hard filter, turned a request for a rug into mattress pads.

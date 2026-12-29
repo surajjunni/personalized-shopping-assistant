@@ -23,8 +23,8 @@ USES = {
 }
 
 
-def understanding(bot) -> dict:
-    """direct and indirect were looked at while tuning; holdout was scored only after tuning stopped."""
+def understanding(bot, detail: list | None = None) -> dict:
+    """direct, indirect and holdout have been looked at while fixing things. fresh was written before any model saw it."""
     out = {}
     for group, cases in json.loads((Path(__file__).parent / "cases.json").read_text()).items():
         tp = fp = fn = exact = 0
@@ -33,8 +33,12 @@ def understanding(bot) -> dict:
             t0 = time.perf_counter()
             frame = check_frame(bot._extract(Session("eval"), text, trace := {}), text, bot.vocab).frame
             ms.append((time.perf_counter() - t0) * 1000); fast += trace["understood_by"] == "rules"
+            took = ms[-1]
             got = {f"{o.slot}:{o.action}:{o.value or '*'}" + (":durable" if o.durable else "") for o in frame.ops}
             want = set(want)
+            if detail is not None:
+                detail.append({"group": group, "text": text, "ok": got == want, "missing": sorted(want - got), "extra": sorted(got - want),
+                               "by": trace["understood_by"], "fallback": trace.get("extractor_fallback"), "ms": round(took)})
             tp += len(got & want); fp += len(got - want); fn += len(want - got); exact += got == want
         out[group] = {"cases": len(cases), "exact": round(exact / len(cases), 2),
                       "precision": round(tp / (tp + fp), 2) if tp + fp else None, "recall": round(tp / (tp + fn), 2),

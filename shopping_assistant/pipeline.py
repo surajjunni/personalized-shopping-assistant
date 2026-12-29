@@ -61,6 +61,11 @@ class Assistant:
                 session.reset_search()
             session.category = frame.category
 
+        types = self.vocab.types_in(frame.search_text)
+        moved_on = types and not types & self.vocab.types_in(session.search_text)
+        if session.search_text and not session.category and frame.search_text and (moved_on or (frame.new_search and not types)):
+            session.reset_search()
+
         notes = [f"I don't have \"{v}\" in this catalog." for v in dict.fromkeys(checked.unknown)]
         notes += [f"I didn't catch your {kind} limit, so it isn't applied. Could you give it as a number, like \"{eg}\"?"
                   for kind, eg in (("price", "under $100"), ("rating", "4 stars")) if kind in checked.unread]
@@ -73,8 +78,8 @@ class Assistant:
         return reply
 
     def _extract(self, session: Session, message: str, trace: dict) -> TurnFrame:
-        ctx = Context(session.category, [c.label() for c in session.constraints],
-                      [f"{i}. {c.product.name}, ${c.offer.price:.2f}" for i, c in enumerate(session.shown, 1)], session.turns)
+        ctx = Context(session.category, session.search_text, [c.label() for c in session.constraints],
+                      [f"{i}. {c.product.name}, {c.offer.price_label()}" for i, c in enumerate(session.shown, 1)], session.turns)
         by_rules = self.rules.extract(message, ctx)
         if self.extractor is self.rules or self.rules.explains(message, by_rules):
             trace["understood_by"] = "rules"
@@ -93,6 +98,7 @@ class Assistant:
         for op in frame.ops:
             if op.value == "cheaper":
                 pool = [session.shown[i - 1] for i in frame.product_refs if 0 < i <= len(session.shown)] or session.shown
+                pool = [c for c in pool if c.offer.price is not None]
                 if not pool:
                     notes.append("Cheaper than what? Show me a price or an item to beat.")
                     continue
@@ -189,7 +195,7 @@ class Assistant:
         if frame.intent in ("compare", "details"):
             return self._inspect(session, frame)
         if frame.intent == "other":
-            return Reply("What are you shopping for? I can help with " + ", ".join(self.vocab.values["category"]) + ".")
+            return Reply("What are you shopping for? I can help with " + ", ".join(self.vocab.values["category"] or ["furniture", "rugs", "lighting", "decor"]) + ".")
         if frame.intent == "preference" and not session.category:
             return Reply("What would you like to look for?")
         return self._search(session, frame, message, trace)
@@ -205,9 +211,9 @@ class Assistant:
         lines = []
         for c in cards:
             p, sizes = c.product, [s for s, q in c.offer.stock.items() if q > 0]
-            order = SIZES[SIZE_GROUP[p.category]]
-            lines.append(f"{p.name}: ${c.offer.price:.2f}, {p.color} {p.material}, {', '.join(p.features)}, rated {p.rating} from {p.reviews} reviews. "
-                         f"In stock: {', '.join(sorted(sizes, key=order.index)) or 'none'}.")
+            order = SIZES[SIZE_GROUP.get(p.category, "")]
+            lines.append(f"{p.name}: {', '.join([c.offer.price_label(), *p.summary(), p.rated()])}. "
+                         + ("In stock." if sizes == ["one size"] else f"In stock: {', '.join(sorted(sizes, key=order.index)) or 'none'}."))
         return Reply("\n".join(lines), cards)
 
     def _search(self, session: Session, frame: TurnFrame, message: str, trace: dict) -> Reply:
@@ -235,10 +241,10 @@ class Assistant:
             return Reply("\n".join([*notes, self._no_match(session.category, constraints)]))
 
         intro = self._write(message, constraints, cards, trace) or f"Here {'are' if len(cards) > 1 else 'is'} {len(cards)} that fit{'s' * (len(cards) == 1)}:"
-        lines = [f"{i}. {c.product.name} | ${c.offer.price:.2f} | {c.product.color} {c.product.material} | {', '.join(c.product.features)}\n   {c.reason}"
+        lines = [f"{i}. {' | '.join([c.product.name, c.offer.price_label(), *c.product.summary()])}\n   {c.reason}"
                  for i, c in enumerate(cards, 1)]
         ask = []
-        if session.category and SIZE_GROUP[session.category] and not any(c.slot == "size" for c in constraints):
+        if SIZE_GROUP.get(session.category or "") and not any(c.slot == "size" for c in constraints):
             ask = ["What size? I'll check that it's in stock."]
         return Reply("\n".join([*notes, intro, *lines, *ask]), cards)
 
@@ -255,6 +261,8 @@ class Assistant:
             rejected.update(bad)
 
     def _no_match(self, category: Optional[str], constraints: list[Constraint]) -> str:
+        if any(c.slot.startswith("price") for c in constraints) and not self.catalog.has_prices():
+            return "This catalog doesn't list prices, so I can't apply a price limit. Say \"any price\" to search without one."
         hard = [c.label() for c in constraints if c.polarity != "prefer"]
         text = f"Nothing in stock matches all of: {', '.join(([category] if category else []) + hard)}."
         options = relaxations(self.catalog, category, constraints)[:3]
@@ -292,7 +300,7 @@ class Assistant:
             texts.append((n.reason, [by_id[n.product_id]], False))
         for text, about, is_intro in texts:
             low = text.lower()
-            allowed_prices = limits | {round(c.offer.price, 2) for c in about}
+            allowed_prices = limits | {round(c.offer.price, 2) for c in about if c.offer.price is not None}
             for m in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", text):
                 if float(m.replace(",", "")) not in allowed_prices:
                     return f"unsupported price ${m}"
@@ -300,14 +308,14 @@ class Assistant:
                 # In the intro, talking about the shopper's own constraints ("no leather") is fine.
                 ok = {c.value for c in constraints if c.slot == slot} if is_intro else set()
                 for card in about:
-                    ok |= set(card.product.features) if slot == "feature" else {getattr(card.product, slot)}
+                    ok |= card.product.values(slot)
                 for _, _, value in self.vocab.mentions(slot, low):
                     if value not in ok:
                         return f"unsupported {slot} {value}"
         return None
 
 
-def build_assistant(db: str = ":memory:", *, llm: str = "rules", write: bool = False, neural: bool = False, per_category: int = 150) -> Assistant:
+def build_assistant(db: str = ":memory:", *, llm: str = "rules", write: bool = False, neural: bool = False, rerank_model: bool = False, per_category: int = 150) -> Assistant:
     """Wire everything up over one SQLite file, seeding demo data if the catalog is empty.
 
     llm is "rules" (no model) or a provider string such as "ollama:qwen3:8b".
@@ -319,7 +327,7 @@ def build_assistant(db: str = ":memory:", *, llm: str = "rules", write: bool = F
     index = HybridIndex(conn, FastEmbedder() if neural else HashEmbedder())
     index.refresh(catalog)
     relevance = None
-    if neural:
+    if rerank_model:
         from .ranking import CrossEncoderRelevance
         relevance = CrossEncoderRelevance()
     extractor = writer = None

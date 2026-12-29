@@ -16,5 +16,6 @@ The specs are the source of truth. The order of work is **spec → test → code
 | [004-ranking-verification](004-ranking-verification.md) | Reranking, verification, relaxation |
 | [005-conversation](005-conversation.md) | Controller, session state, grounded replies |
 | [006-llm-providers](006-llm-providers.md) | The adapter that lets any LLM plug in |
+| [007-real-catalogs](007-real-catalogs.md) | Product data with gaps, and measuring search on real queries |
 
 Out of scope for v1: checkout and payment, authentication, a web UI, learning from clicks or purchases, model training.

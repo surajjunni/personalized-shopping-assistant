@@ -57,7 +57,7 @@ def small():
         def add(self, pid, price=100.0, stock=None, **kw):
             p = make_product(pid, **kw)
             cat.upsert(p)
-            cat.set_offer(pid, price, stock or {s: 5 for s in SIZES[SIZE_GROUP[p.category]]})
+            cat.set_offer(pid, price, stock or {s: 5 for s in SIZES[SIZE_GROUP.get(p.category, "")]})
             return p
 
         def index(self):

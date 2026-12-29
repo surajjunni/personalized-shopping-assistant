@@ -1,0 +1,715 @@
+{
+ "ollama:qwen3:8b": {
+  "exact": {
+   "direct": "8/8",
+   "indirect": "8/12",
+   "holdout": "6/10",
+   "fresh": "19/30"
+  },
+  "median_s": 7.0,
+  "slowest_s": 13.2,
+  "fell_back": 0,
+  "misread": [
+   {
+    "text": "nothing made from animals please",
+    "missing": [
+     "feature:require:vegan"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "I take a ten in shoes",
+    "missing": [
+     "size:require:10:durable"
+    ],
+    "extra": [
+     "size:require:10"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "something I can fold up and shove in my bag, a jacket",
+    "missing": [
+     "feature:require:packable"
+    ],
+    "extra": [
+     "feature:require:foldable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I've gone off Halcyra",
+    "missing": [
+     "brand:avoid:Halcyra:durable"
+    ],
+    "extra": [
+     "brand:clear:*"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "my feet are really broad, need sneakers",
+    "missing": [
+     "feature:require:wide fit"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "I'm vegan, need a backpack",
+    "missing": [
+     "feature:require:vegan:durable"
+    ],
+    "extra": [
+     "feature:require:vegan"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "Cinderpeak has never let me down, I always go back to them",
+    "missing": [
+     "brand:prefer:Cinderpeak:durable"
+    ],
+    "extra": [
+     "brand:require:Cinderpeak:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "either red or green works for the tee",
+    "missing": [
+     "color:require:green",
+     "color:require:red"
+    ],
+    "extra": [
+     "color:prefer:green",
+     "color:prefer:red"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "it gets down to minus ten here, I need a jacket",
+    "missing": [],
+    "extra": [
+     "feature:require:waterproof"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "Driftline makes the best stuff, they're my go-to",
+    "missing": [
+     "brand:prefer:Driftline:durable"
+    ],
+    "extra": [
+     "brand:require:Driftline:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "feet are a nine and a bit wide, I always need a nine",
+    "missing": [],
+    "extra": [
+     "feature:require:wide fit:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "everything I own is black, enough already",
+    "missing": [
+     "color:avoid:black"
+    ],
+    "extra": [
+     "color:avoid:black:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "it has to survive being stuffed in a suitcase, jacket",
+    "missing": [],
+    "extra": [
+     "feature:require:waterproof"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I sweat a lot, need a tee for the gym",
+    "missing": [
+     "feature:require:moisture-wicking"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "heavy shoes tire me out, looking for running shoes",
+    "missing": [
+     "feature:require:lightweight"
+    ],
+    "extra": [
+     "feature:require:cushioned:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "the leather ban still stands but suede I can live with",
+    "missing": [
+     "material:clear:suede:durable"
+    ],
+    "extra": [
+     "material:prefer:suede:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "blue's my colour, always has been",
+    "missing": [
+     "color:prefer:blue:durable"
+    ],
+    "extra": [
+     "color:require:blue"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I wear an extra large",
+    "missing": [
+     "size:require:XL:durable"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "three figures is too much",
+    "missing": [
+     "price_max:require:99"
+    ],
+    "extra": [
+     "price_max:require:cheaper"
+    ],
+    "fallback": null
+   }
+  ]
+ },
+ "ollama:qwen3.5:9b": {
+  "exact": {
+   "direct": "8/8",
+   "indirect": "9/12",
+   "holdout": "6/10",
+   "fresh": "21/30"
+  },
+  "median_s": 3.0,
+  "slowest_s": 15.8,
+  "fell_back": 1,
+  "misread": [
+   {
+    "text": "nothing made from animals please",
+    "missing": [
+     "feature:require:vegan"
+    ],
+    "extra": [
+     "material:avoid:leather:durable",
+     "material:avoid:suede:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "something I can fold up and shove in my bag, a jacket",
+    "missing": [
+     "feature:require:packable"
+    ],
+    "extra": [
+     "feature:require:foldable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I've gone off Halcyra",
+    "missing": [
+     "brand:avoid:Halcyra:durable"
+    ],
+    "extra": [
+     "brand:avoid:Halcyra"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "my feet are really broad, need sneakers",
+    "missing": [
+     "feature:require:wide fit"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "I'm vegan, need a backpack",
+    "missing": [
+     "feature:require:vegan:durable"
+    ],
+    "extra": [
+     "feature:require:vegan"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "cords drive me crazy, headphones please",
+    "missing": [
+     "feature:require:wireless"
+    ],
+    "extra": [
+     "feature:require:noise-cancelling"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "either red or green works for the tee",
+    "missing": [
+     "color:require:green",
+     "color:require:red"
+    ],
+    "extra": [
+     "color:prefer:green",
+     "color:prefer:red"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "everything I own is black, enough already",
+    "missing": [
+     "color:avoid:black"
+    ],
+    "extra": [
+     "color:avoid:black:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "reviews matter to me, four and a half stars minimum",
+    "missing": [
+     "rating_min:require:4.5"
+    ],
+    "extra": [],
+    "fallback": "output was cut off"
+   },
+   {
+    "text": "Bramblewood boots gave me blisters, never again",
+    "missing": [
+     "brand:avoid:Bramblewood:durable"
+    ],
+    "extra": [
+     "brand:avoid:Bramblewood"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "heavy shoes tire me out, looking for running shoes",
+    "missing": [
+     "feature:require:lightweight"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "the leather ban still stands but suede I can live with",
+    "missing": [
+     "material:clear:suede:durable"
+    ],
+    "extra": [
+     "material:prefer:suede:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "blue's my colour, always has been",
+    "missing": [
+     "color:prefer:blue:durable"
+    ],
+    "extra": [
+     "color:require:blue"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "three figures is too much",
+    "missing": [
+     "price_max:require:99"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "Eastmark or Cinderpeak, nobody else",
+    "missing": [
+     "brand:require:Cinderpeak"
+    ],
+    "extra": [
+     "brand:avoid:Cinderpeak"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "red is what she wanted, the jacket is a present",
+    "missing": [],
+    "extra": [
+     "brand:clear:*"
+    ],
+    "fallback": null
+   }
+  ]
+ },
+ "ollama:gemma4:12b": {
+  "exact": {
+   "direct": "8/8",
+   "indirect": "9/12",
+   "holdout": "6/10",
+   "fresh": "19/30"
+  },
+  "median_s": 4.7,
+  "slowest_s": 8.3,
+  "fell_back": 0,
+  "misread": [
+   {
+    "text": "nothing made from animals please",
+    "missing": [
+     "feature:require:vegan"
+    ],
+    "extra": [
+     "material:avoid:leather:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "something I can fold up and shove in my bag, a jacket",
+    "missing": [
+     "feature:require:packable"
+    ],
+    "extra": [
+     "feature:require:foldable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I've gone off Halcyra",
+    "missing": [
+     "brand:avoid:Halcyra:durable"
+    ],
+    "extra": [
+     "brand:avoid:Halcyra"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "my feet are really broad, need sneakers",
+    "missing": [
+     "feature:require:wide fit"
+    ],
+    "extra": [
+     "feature:require:wide fit:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I'm vegan, need a backpack",
+    "missing": [
+     "feature:require:vegan:durable"
+    ],
+    "extra": [
+     "feature:require:vegan"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "cords drive me crazy, headphones please",
+    "missing": [
+     "feature:require:wireless"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "Cinderpeak has never let me down, I always go back to them",
+    "missing": [
+     "brand:prefer:Cinderpeak:durable"
+    ],
+    "extra": [
+     "brand:require:Cinderpeak:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "Driftline makes the best stuff, they're my go-to",
+    "missing": [
+     "brand:prefer:Driftline:durable"
+    ],
+    "extra": [
+     "brand:require:Driftline:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "feet are a nine and a bit wide, I always need a nine",
+    "missing": [],
+    "extra": [
+     "feature:require:wide fit:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "everything I own is black, enough already",
+    "missing": [
+     "color:avoid:black"
+    ],
+    "extra": [
+     "color:avoid:black:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I sweat a lot, need a tee for the gym",
+    "missing": [
+     "feature:require:moisture-wicking"
+    ],
+    "extra": [
+     "feature:require:moisture-wicking:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "the leather ban still stands but suede I can live with",
+    "missing": [
+     "material:clear:suede:durable"
+    ],
+    "extra": [
+     "material:prefer:suede:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "blue's my colour, always has been",
+    "missing": [
+     "color:prefer:blue:durable"
+    ],
+    "extra": [
+     "color:require:blue"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "doesn't matter who makes it",
+    "missing": [
+     "brand:clear:*"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "colleagues complain about my sneakers squeaking, whatever, just make them canvas",
+    "missing": [
+     "material:require:canvas"
+    ],
+    "extra": [
+     "material:require:canvas:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "three figures is too much",
+    "missing": [
+     "price_max:require:99"
+    ],
+    "extra": [
+     "price_max:require:cheaper"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "pale stuff shows every stain so skip white",
+    "missing": [
+     "color:avoid:white"
+    ],
+    "extra": [
+     "color:avoid:white:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "red is what she wanted, the jacket is a present",
+    "missing": [],
+    "extra": [
+     "brand:clear:*"
+    ],
+    "fallback": null
+   }
+  ]
+ },
+ "ollama:ministral-3:14b": {
+  "exact": {
+   "direct": "8/8",
+   "indirect": "7/12",
+   "holdout": "6/10",
+   "fresh": "not tested"
+  },
+  "median_s": 11.7,
+  "slowest_s": 24.0,
+  "fell_back": 0,
+  "misread": [
+   {
+    "text": "Budget's 90 tops",
+    "missing": [
+     "price_max:require:90"
+    ],
+    "extra": [
+     "price_max:require:cheaper"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "nothing made from animals please",
+    "missing": [
+     "feature:require:vegan"
+    ],
+    "extra": [
+     "material:avoid:leather:durable",
+     "material:avoid:suede:durable",
+     "material:avoid:wool:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I take a ten in shoes",
+    "missing": [
+     "size:require:10:durable"
+    ],
+    "extra": [
+     "size:require:10"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "something I can fold up and shove in my bag, a jacket",
+    "missing": [
+     "feature:require:packable"
+    ],
+    "extra": [
+     "feature:prefer:packable",
+     "feature:require:foldable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I've gone off Halcyra",
+    "missing": [
+     "brand:avoid:Halcyra:durable"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "it's always pouring where I live, show me a jacket",
+    "missing": [
+     "feature:require:waterproof"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "anything but white",
+    "missing": [
+     "color:avoid:white"
+    ],
+    "extra": [
+     "color:require:white"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I'm vegan, need a backpack",
+    "missing": [
+     "feature:require:vegan:durable"
+    ],
+    "extra": [
+     "feature:require:vegan"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "cords drive me crazy, headphones please",
+    "missing": [],
+    "extra": [
+     "feature:avoid:wireless"
+    ],
+    "fallback": null
+   }
+  ],
+  "note": "Scored once, before the 'anything but' fix (which cost every model one holdout case) and before the fresh cases existed."
+ },
+ "ollama:qwen3:14b": {
+  "exact": {
+   "direct": "8/8",
+   "indirect": "9/12",
+   "holdout": "7/10",
+   "fresh": "not tested"
+  },
+  "median_s": 10.9,
+  "slowest_s": 22.4,
+  "fell_back": 0,
+  "misread": [
+   {
+    "text": "nothing made from animals please",
+    "missing": [
+     "feature:require:vegan"
+    ],
+    "extra": [],
+    "fallback": null
+   },
+   {
+    "text": "something I can fold up and shove in my bag, a jacket",
+    "missing": [
+     "feature:require:packable"
+    ],
+    "extra": [
+     "feature:require:foldable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I've gone off Halcyra",
+    "missing": [
+     "brand:avoid:Halcyra:durable"
+    ],
+    "extra": [
+     "brand:avoid:Halcyra"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "anything but white",
+    "missing": [
+     "color:avoid:white"
+    ],
+    "extra": [
+     "color:require:white"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I'm vegan, need a backpack",
+    "missing": [
+     "feature:require:vegan:durable"
+    ],
+    "extra": [
+     "feature:require:vegan"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "cords drive me crazy, headphones please",
+    "missing": [
+     "feature:require:wireless"
+    ],
+    "extra": [],
+    "fallback": null
+   }
+  ],
+  "note": "Scored once, before the 'anything but' fix (which cost every model one holdout case) and before the fresh cases existed."
+ }
+}

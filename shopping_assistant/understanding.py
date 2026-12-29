@@ -5,7 +5,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional, Protocol
 
+from .catalog import MAX_FILTER_CATEGORIES
 from .models import NUMERIC, SlotOp, TurnFrame
+from .retrieval import tokens
 
 ALIASES = {
     "category": {"runners": "running shoes", "trainers": "sneakers", "sneaker": "sneakers", "boots": "hiking boots", "boot": "hiking boots",
@@ -25,6 +27,7 @@ ALIASES = {
 class Context:
     """What an extractor may know besides the message."""
     category: Optional[str] = None
+    search_text: str = ""
     constraints: list[str] = field(default_factory=list)
     shown: list[str] = field(default_factory=list)
     recent: list[tuple[str, str]] = field(default_factory=list)
@@ -36,6 +39,13 @@ class Extractor(Protocol):
 
 class Vocabulary:
     def __init__(self, values: dict[str, list[str]]):
+        self.type_words: set[str] = set()  # words that name a kind of product, when categories are too many to filter by
+        if len(values["category"]) > MAX_FILTER_CATEGORIES:
+            for c in values["category"]:
+                for part in re.split(r"\s*(?:&|,|/|\band\b)\s*", c):
+                    if part:
+                        self.type_words.add(tokens(part.split()[-1])[0] if tokens(part.split()[-1]) else part)
+            values = {**values, "category": []}
         self.values = values
         self.lookup = {slot: {v.lower(): v for v in vs} | {a: c for a, c in ALIASES.get(slot, {}).items() if c in vs}
                        for slot, vs in values.items()}
@@ -45,8 +55,14 @@ class Vocabulary:
 
     def mentions(self, slot: str, text: str) -> list[tuple[int, int, str]]:
         terms = sorted(self.lookup[slot], key=len, reverse=True)
+        if not terms:
+            return []
         rx = r"(?<![\w-])(" + "|".join(map(re.escape, terms)) + r")(?![\w-])"
         return [(m.start(), m.end(), self.lookup[slot][m.group(1)]) for m in re.finditer(rx, text)]
+
+
+    def types_in(self, text: str) -> set[str]:
+        return {t for t in tokens(text) if t in self.type_words}
 
 
 def _norm(s: str) -> str:
@@ -83,7 +99,7 @@ def check_frame(frame: TurnFrame, message: str, vocab: Vocabulary) -> Checked:
         category = None
     elif category:
         category = vocab.canonical("category", category)
-    ops = []
+    ops, extra_words = [], []
     for op in _split_lists(frame.ops, vocab):
         ev = _norm(op.evidence)
         if not ev or ev not in msg:
@@ -103,7 +119,11 @@ def check_frame(frame: TurnFrame, message: str, vocab: Vocabulary) -> Checked:
         elif value and op.slot not in NUMERIC:
             canonical = vocab.canonical(op.slot, value)
             if canonical is None:
-                out.unknown.append(value)
+                if re.search(rf"\b{re.escape(value.lower())}\b", msg):
+                    if op.slot != "feature":
+                        out.unknown.append(value)
+                    elif op.action in ("require", "prefer"):
+                        extra_words.append(value.lower())
                 continue
             value = canonical
             if op.slot == "size":
@@ -115,9 +135,12 @@ def check_frame(frame: TurnFrame, message: str, vocab: Vocabulary) -> Checked:
         if op.applies_to and scope is None:
             out.unknown.append(op.applies_to)
             continue
-        ops.append(op.model_copy(update={"value": value, "applies_to": scope}))
+        guessed = op.slot == "feature" and op.action == "require" and value not in {v for _, _, v in vocab.mentions("feature", msg)}
+        action = "prefer" if guessed and vocab.type_words else op.action
+        ops.append(op.model_copy(update={"value": value, "action": action, "applies_to": scope}))
     intent, soft = frame.intent, frame.search_text.lower()
-    if intent == "search" and not category and ops and all(o.durable for o in ops):
+    soft = " ".join([soft, *(w for w in extra_words if w not in soft)])
+    if intent == "search" and not category and ops and all(o.durable for o in ops) and not vocab.types_in(soft):
         intent = "preference"
     for op in ops:
         if op.action == "avoid":
@@ -142,7 +165,7 @@ def _split_lists(ops: list[SlotOp], vocab: Vocabulary) -> list[SlotOp]:
 
 
 # --------------------------------------------------------------------------- offline rules
-NEG = r"\b(no|not|without|avoid|hate|dislike|never|don't (?:like|want|wear|buy|need)|do not (?:like|want|wear|buy)|can't (?:stand|wear)|allergic to|except|skip|nothing in)\b"
+NEG = r"\b((?:any\w*|every\w*|all)(?: \w+)? (?:but|except)|no|not|without|avoid|hate|dislike|never|don't (?:like|want|wear|buy|need)|do not (?:like|want|wear|buy)|can't (?:stand|wear)|allergic to|except|skip|nothing in)\b"
 NEGATORS = r"\b(?:not|no|never|without|hate|dislike|avoid)\b|n't\b"
 FINE = r"\b(?:is|are|'s) (?:now )?(?:fine|ok|okay|good|alright)\b|\b(?:fine|ok|okay) with\b|\bdon't mind\b"
 CLEAR = r"\b(no longer|forget|stop (?:avoiding|filtering|hiding))\b"
@@ -179,7 +202,7 @@ class RuleExtractor:
         scoped_only = False
 
         # Decimal points and thousands separators do not end a clause.
-        for clause in re.split(r"[;!?\n]|(?<!\d)[.,]|[.,](?!\d)|\bbut\b|\binstead of\b", text):
+        for clause in re.split(r"[;!?\n]|(?<!\d)[.,]|[.,](?!\d)|(?<!anything )(?<!everything )(?<!any color )(?<!any brand )(?<!all )\bbut\b|\binstead of\b", text):
             clause = clause.strip()
             if not clause:
                 continue
@@ -196,7 +219,7 @@ class RuleExtractor:
                 ops.append(SlotOp(slot=slot, action=action, value=value, durable=dur, applies_to=scope, evidence=clause))
 
             for word, slot in SLOT_WORDS.items():
-                if re.search(rf"\b(any {word}|don't care about (?:the )?{word}|no {word} preference|forget (?:about )?my {word}|{word} doesn't matter)\b", clause):
+                if re.search(rf"\b(any {word}(?! but| except)|don't care about (?:the )?{word}|no {word} preference|forget (?:about )?my {word}|{word} doesn't matter)\b", clause):
                     add(slot, "clear", None)
             neg, clear = re.search(NEG, clause), re.search(CLEAR, clause)
             for slot in ("brand", "color", "material", "feature"):
@@ -212,7 +235,7 @@ class RuleExtractor:
                         add(slot, "require", value)
             self._numbers(clause, add, once)
 
-        intent, refs = self._intent(text, category, ops, scoped_only)
+        intent, refs = self._intent(text, category, ops, scoped_only, self.vocab.types_in(text))
         other = True if re.search(r"\b(gift|for (?:my (?!self)(?:\w+)|him|her|them|someone|a friend))\b", text) and not re.search(
             r"\bfor my (commute|trip|run|runs|laptop|size|next|daily|gym|hikes?|office|work)\b", text) else None
         if re.search(r"\bfor (me|myself)\b", text):
@@ -225,12 +248,15 @@ class RuleExtractor:
         text = message.lower().replace("\u2019", "'")
         if frame.intent in ("show_preferences", "forget_all", "other"):
             return True
-        if not (frame.ops or frame.category or frame.product_refs) or self._soft(text):
+        if not (frame.ops or frame.category or frame.product_refs or self.vocab.types_in(text)) or self._unexplained(text):
             return False
-        if re.search(r"\bnot (?:only|just)\b", text) or any(len(re.findall(NEGATORS, c)) > 1 for c in re.split(r"[,.;!?]|\band\b", text)):
+        if re.search(r"\bnot (?:only|just)\b|\b(?:nothing|none|other|else|rather|less|instead)\b", text) or any(len(re.findall(NEGATORS, c)) > 1 for c in re.split(r"[,.;!?]|\band\b", text)):
             return False
         known = {float(o.value) for o in frame.ops if o.value and re.fullmatch(r"[\d.]+", o.value.replace(",", ""))} | {float(n) for n in frame.product_refs}
         return all(float(n.replace(",", "")) in known for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text))
+
+    def _unexplained(self, text: str) -> list[str]:
+        return [w for w in self._soft(text).split() if not self.vocab.types_in(w)]
 
     @staticmethod
     def _numbers(clause: str, add, once: bool) -> None:
@@ -260,7 +286,7 @@ class RuleExtractor:
         return " ".join(w for w in words if w not in FILLER)
 
     @staticmethod
-    def _intent(text: str, category: Optional[str], ops: list[SlotOp], scoped_only: bool):
+    def _intent(text: str, category: Optional[str], ops: list[SlotOp], scoped_only: bool, types: set[str]):
         refs = [ORD[w] for w in re.findall(r"\b(first|second|third|fourth|fifth)\b", text)] + [int(n) for n in re.findall(r"#\s?(\d+)", text)]
         if re.search(r"\b(forget everything|clear my (?:preferences|profile)|forget all)\b", text):
             return "forget_all", []
@@ -272,8 +298,8 @@ class RuleExtractor:
             return "details", refs
         durable = [o for o in ops if o.durable]
         asks = re.search(r"\b(show|find|need|want|looking|recommend|suggest|get me)\b", text)
-        if durable and len(durable) == len(ops) and (scoped_only or not category) and not asks:
+        if durable and len(durable) == len(ops) and (scoped_only or not category) and not asks and not types:
             return "preference", refs
-        if not ops and not category and not asks and re.fullmatch(r"\W*(hi|hello|hey|thanks|thank you|ok|okay|bye|yes|no)\b.{0,20}", text):
+        if not ops and not category and not asks and re.fullmatch(r"\W*(hi|hello|hey|thanks|thank you|ok|okay|bye|yes|no)( there| you| so much| thanks)?\W*", text):
             return "other", refs
         return "search", refs

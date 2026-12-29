@@ -4,7 +4,7 @@ A conversational shopping assistant that remembers what you like, notices when y
 
 An LLM is used to understand messages. Ordinary code handles filters, memory, ranking and routing, so those parts are predictable and testable. It runs on your own machine with [Ollama](https://ollama.com), and any other LLM can be plugged in.
 
-> **Status:** working prototype on a synthetic catalog with invented brands. No checkout, login or web UI.
+> **Status:** working prototype. It ships with a small synthetic catalog and can load 42,994 real furniture products. No checkout, login or web UI.
 
 ```
 you> I'm a size 10 and I never wear leather
@@ -26,9 +26,20 @@ Needs Python 3.10+ and, for the default setup, Ollama.
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-ollama pull qwen3:8b
+ollama pull qwen3.5:9b
 python -m shopping_assistant --trace
 ```
+
+The first start downloads a 67 MB embedding model. Add `--basic-search` to skip it.
+
+### With real products
+
+```bash
+python -m shopping_assistant.wands --db wands.db   # downloads WANDS, about 96 MB
+python -m shopping_assistant --db wands.db         # first start embeds the catalog, about 10 minutes on an M5
+```
+
+[WANDS](https://github.com/wayfair/WANDS) is a furniture dataset published by Wayfair under the MIT license. It has no prices, brands or stock levels. Prices and brands are shown as unknown, not made up, and every product is treated as available.
 
 To run without any LLM: `python -m shopping_assistant --llm rules`
 
@@ -36,7 +47,7 @@ To run without any LLM: `python -m shopping_assistant --llm rules`
 
 | `--llm` | Connects to | Needs |
 |---|---|---|
-| `ollama` or `ollama:<model>` | Local Ollama (default) | `OLLAMA_HOST` if not on localhost |
+| `ollama` or `ollama:<model>` | Local Ollama (default, `qwen3.5:9b`) | `OLLAMA_HOST` if not on localhost |
 | `openai:<model>` | Any OpenAI-style endpoint (vLLM, LM Studio and others) | `LLM_BASE_URL`, `LLM_API_KEY` |
 | `anthropic` or `anthropic:<model>` | Claude API | `pip install -e ".[anthropic]"`, then `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart` |
 | `rules` | No LLM | Nothing |
@@ -78,24 +89,46 @@ This project is spec-driven. Numbered requirements live in [`specs/`](specs/READ
 ```bash
 pytest
 python -m evals.run_eval
-python -m evals.run_eval --llm ollama:qwen3:8b
+python -m evals.compare_models ollama:qwen3.5:9b ollama:gemma4:12b   # understanding, several models
+python -m evals.search_real --neural                                 # search, against human ratings
 ```
 
 ## Results
 
-Measured on an Apple M5 with 16 GB. The catalog is synthetic and the case sets are small and hand-written, so use these to compare versions, not to predict results with real shoppers.
+Measured on an Apple M5 with 16 GB. Raw output is in [`evals/`](evals).
 
-**Understanding: share of messages read exactly right**
+### Search on real products
 
-| Cases | Rules only | Ollama `qwen3:8b` |
+240 real shopper queries from WANDS, scored against human relevance ratings. Settings were chosen on the other 240 queries.
+
+| Search | nDCG@10 (1.0 is perfect) | Difference from keywords (95% interval) |
 |---|---|---|
-| Direct wording (8) | 100% | 100%, answered by rules in under 1 ms |
-| Indirect wording, used while tuning (12) | 0% | 67% |
-| Held-out wording, not used for tuning (10) | 10% | 50% |
+| Keywords only | 0.707 | |
+| Keywords + offline embedder (`--basic-search`) | 0.698 | -0.030 to +0.011 |
+| **Keywords + neural (default)** | **0.749** | **+0.022 to +0.060** |
+| Keywords + neural + reranker (`--rerank`) | 0.762 | +0.031 to +0.077 |
 
-An indirect message takes 6–7 seconds at the median on this machine, and up to 30 seconds was seen. **Half of the held-out messages were still misread in some way, so understanding is the weakest part.** Try a stronger model or fine-tune a small one before real use.
+The reranker adds about 0.2 s per search. Its gain over the default is within the noise (-0.006 to +0.031), so it is optional.
 
-**Everything else (no LLM)**
+### Understanding messages
+
+Messages read exactly right. The *new* cases were written before any model saw them.
+
+| Model | Direct (8) | Indirect (12) | Earlier held-out (10) | New (30) | Median time |
+|---|---|---|---|---|---|
+| **`qwen3.5:9b` (default)** | 8 | 9 | 6 | **21** | **3.0 s** |
+| `qwen3:8b` | 8 | 8 | 6 | 19 | 7.0 s |
+| `gemma4:12b` | 8 | 9 | 6 | 19 | 4.7 s |
+| `qwen3:14b` | 8 | 9 | 7* | not tested | 10.9 s |
+| `ministral-3:14b` | 8 | 7 | 6* | not tested | 11.7 s |
+
+\* Scored before a parser fix that had cost every model one of these cases. The default was scored on the final prompt, the others on a slightly earlier one. Timings are rough, because other work was running.
+
+The models are close, so speed is the clearer reason for the default. **About 3 in 10 of the new indirect messages are still misread in some way.** Many misses are about whether a preference is lasting or only for now, but some reverse the meaning. This is the weakest part of the system.
+
+### Everything else
+
+On the synthetic catalog, with no LLM:
 
 | Check | Result |
 |---|---|
@@ -107,11 +140,11 @@ The memory row uses sentences the rules can parse, and its baseline is deliberat
 
 ## Using your own catalog
 
-Load products with `Catalog.upsert` and `Catalog.set_offer`, then call `HybridIndex.refresh`, which re-embeds only what changed. Categories and their size systems are in `SIZE_GROUP`, and spelling variants in `ALIASES`.
+Load products with `Catalog.upsert` and `Catalog.set_offer`, then call `HybridIndex.refresh`, which re-embeds only what changed. Categories and their size systems are in `SIZE_GROUP`, and spelling variants in `ALIASES`. For a complete example, see [`wands.py`](shopping_assistant/wands.py).
 
 ## Limits
 
-- The default embedder handles typos and word forms but not meaning. `--neural` switches to a neural embedder and reranker (`pip install -e ".[neural]"`, downloads two small models). That path has not been tested yet.
-- Dense search scans every eligible vector. That suits thousands of products; use a vector database for millions.
+- Vector search is a linear scan. It takes about 10 ms for 43,000 products and stays usable to a few hundred thousand. Use a vector database beyond that.
+- The search benchmark covers furniture only.
 - Anyone who can run the CLI can use any `--user`. Add real authentication before serving other people.
 - English only.

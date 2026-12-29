@@ -14,11 +14,14 @@ def main() -> None:
     ap.add_argument("--llm", default=os.environ.get("SHOPPING_LLM", "ollama"),
                     help='"ollama" (default), "ollama:<model>", "openai:<model>", "anthropic[:<model>]", or "rules" for no LLM')
     ap.add_argument("--write", action="store_true", help="let the LLM write the intro and reasons too (slower)")
-    ap.add_argument("--neural", action="store_true", help="neural embeddings and reranker (downloads two small models on first use)")
+    ap.add_argument("--basic-search", action="store_true", help="skip neural embeddings: faster first start, weaker results")
+    ap.add_argument("--rerank", action="store_true", help="add a neural reranker: slightly better results, about 0.3 s slower per search")
     ap.add_argument("--trace", action="store_true", help="print what the pipeline did")
     args = ap.parse_args()
+    if not args.basic_search:
+        print("Preparing neural search (the first start downloads a 67 MB model and embeds the catalog, about 1 minute per 4,000 products)...")
     try:
-        bot = build_assistant(args.db, llm=args.llm, write=args.write, neural=args.neural)
+        bot = build_assistant(args.db, llm=args.llm, write=args.write, neural=not args.basic_search, rerank_model=args.rerank)
     except LLMConfigError as e:
         raise SystemExit(f"LLM setup problem: {e}")
     session = Session(args.user)

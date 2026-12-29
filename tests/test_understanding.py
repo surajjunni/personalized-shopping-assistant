@@ -120,6 +120,7 @@ def test_configuration_errors_are_not_hidden(bot, say):
     ("black sneakers under $90", True), ("cheaper", True), ("I'm a size 10 and I never wear leather", True), ("compare 1 and 2", True), ("hello", True),
     ("my feet get soaked, need boots", False), ("I don't hate leather", False), ("not only black", False), ("black sneakers for 90", False),
     ("wool makes me itch", False), ("I used to love blue", False),
+    ("nothing but black", False), ("anything but white", True),
 ])
 def test_fast_path_only_when_fully_explained(bot, say, text, fast):
     provider = FakeProvider(frame())
@@ -169,3 +170,17 @@ def test_number_support(bot, slot, value, evidence, kept):
 
 def test_nothing_over_is_a_maximum(bot):
     assert slots(extract(bot, "nothing over $80")) == {("price_max", "require", "80")}
+
+
+@pytest.mark.spec("UND-7")
+@pytest.mark.parametrize("text", ["anything but white", "any color but white", "anything except white", "everything but white"])
+def test_anything_but_means_avoid(bot, text):
+    """All five models 'failed' this because the fast path answered first, with the opposite meaning."""
+    assert slots(extract(bot, text)) == {("color", "avoid", "white")}
+
+
+@pytest.mark.spec("UND-3")
+def test_unlisted_features_become_search_words_and_invented_ones_vanish(bot):
+    msg = "a snug jacket for a small flat"
+    got = check_frame(frame(op("feature", "require", "snug", "snug"), op("feature", "prefer", "compact", "small flat"), search_text="jacket"), msg, bot.vocab)
+    assert got.frame.search_text == "jacket snug" and got.unknown == [] and got.frame.ops == []

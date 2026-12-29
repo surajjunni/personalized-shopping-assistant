@@ -11,7 +11,7 @@
       "precision": 1.0,
       "recall": 1.0,
       "answered_by_rules": 8,
-      "median_ms": 0.2
+      "median_ms": 0.1
     },
     "indirect": {
       "cases": 12,
@@ -19,15 +19,23 @@
       "precision": 0.0,
       "recall": 0.0,
       "answered_by_rules": 12,
-      "median_ms": 0.2
+      "median_ms": 0.1
     },
     "holdout": {
       "cases": 10,
-      "exact": 0.1,
-      "precision": 0.33,
-      "recall": 0.18,
+      "exact": 0.2,
+      "precision": 0.5,
+      "recall": 0.27,
       "answered_by_rules": 10,
-      "median_ms": 0.2
+      "median_ms": 0.1
+    },
+    "fresh": {
+      "cases": 30,
+      "exact": 0.2,
+      "precision": 0.41,
+      "recall": 0.21,
+      "answered_by_rules": 30,
+      "median_ms": 0.1
     }
   },
   "retrieval_precision_at_10": {
@@ -61,6 +69,6 @@
     "products_shown": 1243,
     "violations": 0,
     "turn_ms_p50": 0.4,
-    "turn_ms_p95": 1.9
+    "turn_ms_p95": 1.4
   }
 }

@@ -75,7 +75,7 @@ class OllamaProvider:
     """Local models through Ollama's native API. Nothing leaves the machine with the default host."""
 
     def __init__(self, model: Optional[str] = None, host: Optional[str] = None, timeout: float = 120):
-        self.model = model or "qwen3:8b"
+        self.model = model or "qwen3.5:9b"  # best score and fastest in evals/results-models.json
         host = host or os.environ.get("OLLAMA_HOST") or "http://localhost:11434"
         self.host = (host if "://" in host else f"http://{host}").rstrip("/")
         self.timeout = timeout

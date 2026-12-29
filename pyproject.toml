@@ -3,11 +3,10 @@ name = "shopping-assistant"
 version = "0.1.0"
 description = "Personalized shopping assistant: LLM understanding, versioned memory, hybrid retrieval, deterministic filters, verification"
 requires-python = ">=3.10"
-dependencies = ["pydantic>=2", "numpy>=1.26"]
+dependencies = ["pydantic>=2", "numpy>=1.26", "fastembed>=0.4"]
 
 [project.optional-dependencies]
 anthropic = ["anthropic>=2.25"]
-neural = ["fastembed>=0.4"]
 dev = ["pytest>=8", "anthropic>=2.25"]  # anthropic: the adapter tests use its error types
 
 [build-system]

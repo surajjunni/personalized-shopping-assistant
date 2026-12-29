@@ -3,6 +3,7 @@ import random
 import pytest
 from conftest import make_product
 
+from shopping_assistant import ranking
 from shopping_assistant.models import Card, Constraint, LiveOffer
 from shopping_assistant.pipeline import Session
 from shopping_assistant.ranking import RankRelevance, pick, quality, rerank, violations
@@ -21,6 +22,20 @@ def test_order_uses_soft_preferences_and_is_deterministic():
 @pytest.mark.spec("RNK-2")
 def test_few_reviews_do_not_beat_many():
     assert quality(make_product("A", rating=4.6, reviews=500)) > quality(make_product("B", rating=5.0, reviews=1))
+
+
+@pytest.mark.spec("RNK-4")
+def test_rating_only_breaks_near_ties():
+    assert ranking.W_QUALITY <= 0.05
+    ps = [make_product("A", rating=3.5, reviews=500), *(make_product(f"M{i}", rating=3.5, reviews=500) for i in range(9)), make_product("Z", rating=5, reviews=500)]
+    order = [c.product.id for c in rerank("q", ps, {p.id: OFFER for p in ps}, [], RankRelevance())]
+    assert order[0] == "A" and order[-1] == "Z"
+
+
+@pytest.mark.spec("RNK-3")
+def test_unknown_brands_are_not_capped():
+    cards = [Card(make_product(str(i), brand=""), OFFER) for i in range(3)] + [Card(make_product("9", brand="Y"), OFFER)]
+    assert [c.product.id for c in pick(cards, 3)] == ["0", "1", "2"]
 
 
 @pytest.mark.spec("RNK-3")

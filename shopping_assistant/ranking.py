@@ -8,7 +8,7 @@ from .catalog import Catalog
 from .models import Card, Constraint, LiveOffer, Product
 from .retrieval import index_text
 
-W_RELEVANCE, W_PREFERENCE, W_QUALITY = 0.55, 0.25, 0.20
+W_RELEVANCE, W_PREFERENCE, W_QUALITY = 0.70, 0.25, 0.05  # see RNK-4 before raising the last one
 
 
 class Relevance(Protocol):
@@ -40,7 +40,7 @@ def quality(p: Product, prior: float = 4.0, weight: int = 20) -> float:
 
 
 def _value_matches(p: Product, slot: str, value: str) -> bool:
-    return value in p.features if slot == "feature" else getattr(p, slot) == value
+    return value in p.values(slot)
 
 
 def rerank(query: str, products: list[Product], offers: dict[str, LiveOffer], constraints: Iterable[Constraint], relevance: Relevance) -> list[Card]:
@@ -51,7 +51,10 @@ def rerank(query: str, products: list[Product], offers: dict[str, LiveOffer], co
     for p, r in zip(products, rel):
         liked = [c.value for c in soft if _value_matches(p, c.slot, c.value)]
         pref = len(liked) / len(soft) if soft else 0.0
-        reason = f"matches your liking for {' and '.join(liked)}" if liked else f"rated {p.rating} from {p.reviews} reviews"
+        reason = f"matches your liking for {' and '.join(liked)}" if liked else p.rated()
+        unlisted = sorted({c.slot for c in constraints if c.polarity == "avoid" and c.slot != "feature" and not p.values(c.slot)})
+        if unlisted:
+            reason += f"; {' and '.join(unlisted)} not listed, so check before buying"
         cards.append(Card(p, offers[p.id], W_RELEVANCE * r + W_PREFERENCE * pref + W_QUALITY * quality(p), reason))
     return sorted(cards, key=lambda c: (-c.score, c.product.id))
 
@@ -61,7 +64,7 @@ def pick(cards: list[Card], n: int, brand_cap: Optional[int] = 2) -> list[Card]:
     chosen, overflow, seen = [], [], {}
     for c in cards:
         b = c.product.brand
-        if brand_cap and seen.get(b, 0) >= brand_cap:
+        if brand_cap and b and seen.get(b, 0) >= brand_cap:
             overflow.append(c)
         else:
             seen[b] = seen.get(b, 0) + 1
@@ -82,9 +85,9 @@ def violations(p: Product, offer: Optional[LiveOffer], category: Optional[str], 
             continue
         ok = True
         if c.slot == "price_max":
-            ok = offer.price <= float(c.value)
+            ok = offer.price is not None and offer.price <= float(c.value)
         elif c.slot == "price_min":
-            ok = offer.price >= float(c.value)
+            ok = offer.price is not None and offer.price >= float(c.value)
         elif c.slot == "rating_min":
             ok = p.rating >= float(c.value)
         elif c.slot == "size":
@@ -97,7 +100,7 @@ def violations(p: Product, offer: Optional[LiveOffer], category: Optional[str], 
             wanted.setdefault(c.slot, set()).add(c.value)
         if not ok:
             bad.append(c.label())
-    bad += [f"{slot} not in {sorted(vals)}" for slot, vals in wanted.items() if getattr(p, slot) not in vals]
+    bad += [f"{slot} not in {sorted(vals)}" for slot, vals in wanted.items() if not p.values(slot) & vals]
     return bad
 
 

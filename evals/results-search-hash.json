@@ -1,0 +1,133 @@
+{
+ "keyword": {
+  "dev": {
+   "queries": 239,
+   "ndcg@10": 0.713,
+   "vs_keyword_95ci": [
+    0.0,
+    0.0
+   ],
+   "vs_hybrid_95ci": [
+    -0.019,
+    0.017
+   ],
+   "ndcg@4": 0.716,
+   "recall@50": 0.661,
+   "judged@10": 0.84
+  },
+  "median_ms": 4.4,
+  "test": {
+   "queries": 240,
+   "ndcg@10": 0.707,
+   "vs_keyword_95ci": [
+    0.0,
+    0.0
+   ],
+   "vs_hybrid_95ci": [
+    -0.01,
+    0.031
+   ],
+   "ndcg@4": 0.711,
+   "recall@50": 0.619,
+   "judged@10": 0.82
+  }
+ },
+ "dense-hash": {
+  "dev": {
+   "queries": 239,
+   "ndcg@10": 0.629,
+   "vs_keyword_95ci": [
+    -0.114,
+    -0.053
+   ],
+   "vs_hybrid_95ci": [
+    -0.107,
+    -0.062
+   ],
+   "ndcg@4": 0.633,
+   "recall@50": 0.44,
+   "judged@10": 0.79
+  },
+  "median_ms": 7.6,
+  "test": {
+   "queries": 240,
+   "ndcg@10": 0.612,
+   "vs_keyword_95ci": [
+    -0.126,
+    -0.064
+   ],
+   "vs_hybrid_95ci": [
+    -0.106,
+    -0.064
+   ],
+   "ndcg@4": 0.612,
+   "recall@50": 0.436,
+   "judged@10": 0.76
+  }
+ },
+ "hybrid-hash": {
+  "dev": {
+   "queries": 239,
+   "ndcg@10": 0.713,
+   "vs_keyword_95ci": [
+    -0.017,
+    0.018
+   ],
+   "vs_hybrid_95ci": [
+    0.0,
+    0.0
+   ],
+   "ndcg@4": 0.714,
+   "recall@50": 0.597,
+   "judged@10": 0.86
+  },
+  "median_ms": 0.1,
+  "test": {
+   "queries": 240,
+   "ndcg@10": 0.698,
+   "vs_keyword_95ci": [
+    -0.03,
+    0.011
+   ],
+   "vs_hybrid_95ci": [
+    0.0,
+    0.0
+   ],
+   "ndcg@4": 0.702,
+   "recall@50": 0.571,
+   "judged@10": 0.84
+  }
+ },
+ "hybrid-hash as shown": {
+  "dev": {
+   "queries": 239,
+   "ndcg@10": 0.713,
+   "vs_keyword_95ci": [
+    -0.017,
+    0.017
+   ],
+   "vs_hybrid_95ci": [
+    -0.002,
+    0.0
+   ],
+   "ndcg@4": 0.714,
+   "recall@50": 0.597,
+   "judged@10": 0.86
+  },
+  "test": {
+   "queries": 240,
+   "ndcg@10": 0.697,
+   "vs_keyword_95ci": [
+    -0.03,
+    0.011
+   ],
+   "vs_hybrid_95ci": [
+    -0.002,
+    0.001
+   ],
+   "ndcg@4": 0.702,
+   "recall@50": 0.571,
+   "judged@10": 0.84
+  }
+ }
+}
