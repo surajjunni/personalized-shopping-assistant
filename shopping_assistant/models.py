@@ -41,7 +41,7 @@ class Constraint:
     slot: str
     value: str
     polarity: str  # require | avoid | prefer
-    source: str = "session"  # session | memory
+    source: str = "session"  # session (this search) | visit (lasting, not saved) | memory
     evidence: str = ""
 
     def label(self) -> str:
@@ -116,4 +116,5 @@ class Card:
 class Reply:
     text: str
     cards: list[Card] = field(default_factory=list)
+    ask: str = ""  # a follow-up question, dropped if a more important one is pending
     trace: dict = field(default_factory=dict)

@@ -143,7 +143,7 @@ def test_llm_output_is_normalised(bot):
 @pytest.mark.spec("UND-4", "UND-9")
 def test_replay_of_live_model_mistakes(bot, say):
     """Seen from a real local model: a price with an operator in it, and a size repeated from context."""
-    say("I'm a size 10")
+    say("I'm a size 10"); say("yes")
     msg = "my feet get soaked on the way to work, need boots, nothing over 200"
     bot.extractor = LLMExtractor(bot.vocab, FakeProvider(frame(
         op("size", "require", "10", msg, durable=True, applies_to="hiking boots"),

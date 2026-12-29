@@ -121,6 +121,14 @@ class PreferenceMemory:
     def current(self, user: str) -> list[Preference]:
         return self._open(user)
 
+    def snapshot(self, user: str) -> "PreferenceMemory":
+        """A throwaway copy of what is currently believed, for trying out statements that are not saved."""
+        copy = PreferenceMemory(sqlite3.connect(":memory:", check_same_thread=False), self.clock)
+        with copy.conn:
+            copy.conn.executemany(f"INSERT INTO preferences({self.COLS}) VALUES({','.join('?' * 11)})",
+                                  [tuple(vars(p).values()) for p in self._open(user)])
+        return copy
+
     def as_of(self, user: str, t: float) -> list[Preference]:
         return [Preference(*r) for r in self.conn.execute(
             f"SELECT {self.COLS} FROM preferences WHERE user_id=? AND valid_from<=? AND (valid_to IS NULL OR valid_to>?) ORDER BY id",

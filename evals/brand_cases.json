@@ -1,0 +1,18 @@
+[
+ ["Eastmark is the only name I trust for headphones", ["brand:require:Eastmark:durable"]],
+ ["my last Halcyra jacket fell apart in a month", ["brand:avoid:Halcyra"]],
+ ["anyone but Driftline for the backpack", ["brand:avoid:Driftline"]],
+ ["Fennoway sneakers for walking the dog", ["brand:require:Fennoway"]],
+ ["I'd rather steer clear of Bramblewood this time, boots", ["brand:avoid:Bramblewood"]],
+ ["Cinderpeak or Halcyra jackets for skiing", ["brand:require:Cinderpeak", "brand:require:Halcyra"]],
+ ["if there's a Driftline one, great, otherwise whatever, a tee", ["brand:prefer:Driftline"]],
+ ["Aerolith running shoes for a spring marathon", ["brand:require:Aerolith"]],
+ ["done with Aerolith for good", ["brand:avoid:Aerolith:durable"]],
+ ["Eastmark? never again after the last pair of headphones", ["brand:avoid:Eastmark:durable"]],
+ ["you can include Halcyra again", ["brand:clear:Halcyra"]],
+ ["jackets for windy hills, Fennoway if you have it", ["brand:prefer:Fennoway"]],
+ ["my brother swears by Bramblewood but I can't get on with them", ["brand:avoid:Bramblewood:durable"]],
+ ["show me what Cinderpeak has for snowy walks", ["brand:require:Cinderpeak"]],
+ ["Driftline backpacks without the noisy zips", ["brand:require:Driftline"]],
+ ["everything except Fennoway for hiking in summer", ["brand:avoid:Fennoway"]]
+]

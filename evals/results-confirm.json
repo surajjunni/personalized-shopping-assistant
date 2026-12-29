@@ -1,0 +1,211 @@
+{
+ "model": "ollama:qwen3.5:9b",
+ "seen_cases": {
+  "messages": 60,
+  "brand_was_read": 9,
+  "misread_brand": 2,
+  "misread_and_asked": 1,
+  "read_right": 7,
+  "read_right_but_asked": 4,
+  "brand_missed_entirely": 0,
+  "messages_with_a_wrong_save_now_asked": 3,
+  "details": [
+   {
+    "text": "nothing made from animals please",
+    "got": [],
+    "right": true,
+    "asked": false,
+    "wrong_save": [
+     "material:avoid:leather:durable",
+     "material:avoid:suede:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "I've gone off Halcyra",
+    "got": [
+     "brand:avoid:Halcyra"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "Cinderpeak has never let me down, I always go back to them",
+    "got": [
+     "brand:prefer:Cinderpeak"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "Driftline makes the best stuff, they're my go-to",
+    "got": [
+     "brand:prefer:Driftline"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "everything I own is black, enough already",
+    "got": [],
+    "right": true,
+    "asked": false,
+    "wrong_save": [
+     "color:avoid:black:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "Bramblewood boots gave me blisters, never again",
+    "got": [
+     "brand:avoid:Bramblewood"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "the leather ban still stands but suede I can live with",
+    "got": [],
+    "right": true,
+    "asked": false,
+    "wrong_save": [
+     "material:prefer:suede:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "Eastmark or Cinderpeak, nobody else",
+    "got": [
+     "brand:avoid:Cinderpeak",
+     "brand:require:Eastmark"
+    ],
+    "right": false,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "red is what she wanted, the jacket is a present",
+    "got": [
+     "brand:clear:*"
+    ],
+    "right": false,
+    "asked": false,
+    "wrong_save": [],
+    "fallback": null
+   }
+  ]
+ },
+ "new_brand_cases": {
+  "messages": 16,
+  "brand_was_read": 16,
+  "misread_brand": 1,
+  "misread_and_asked": 1,
+  "read_right": 15,
+  "read_right_but_asked": 8,
+  "brand_missed_entirely": 0,
+  "messages_with_a_wrong_save_now_asked": 1,
+  "details": [
+   {
+    "text": "my last Halcyra jacket fell apart in a month",
+    "got": [
+     "brand:avoid:Halcyra"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [
+     "brand:avoid:Halcyra:durable"
+    ],
+    "fallback": null
+   },
+   {
+    "text": "anyone but Driftline for the backpack",
+    "got": [
+     "brand:avoid:Driftline"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "I'd rather steer clear of Bramblewood this time, boots",
+    "got": [
+     "brand:avoid:Bramblewood"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "if there's a Driftline one, great, otherwise whatever, a tee",
+    "got": [
+     "brand:prefer:Driftline"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "done with Aerolith for good",
+    "got": [
+     "brand:avoid:Aerolith"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "Eastmark? never again after the last pair of headphones",
+    "got": [
+     "brand:avoid:Eastmark"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "you can include Halcyra again",
+    "got": [
+     "brand:prefer:Halcyra"
+    ],
+    "right": false,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "jackets for windy hills, Fennoway if you have it",
+    "got": [
+     "brand:prefer:Fennoway"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   },
+   {
+    "text": "my brother swears by Bramblewood but I can't get on with them",
+    "got": [
+     "brand:avoid:Bramblewood"
+    ],
+    "right": true,
+    "asked": true,
+    "wrong_save": [],
+    "fallback": null
+   }
+  ]
+ }
+}

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .catalog import MADE_OF, SIZE_GROUP, SIZES, Catalog, seed_demo
+from .confirm import Pending, read_answer
 from .llm import LLMExtractor, LLMWriter, Written
 from .memory import PreferenceMemory
 from .models import SINGLE_VALUED, Card, Constraint, Reply, SlotOp, TurnFrame
@@ -31,6 +32,8 @@ class Session:
     shown: list[Card] = field(default_factory=list)
     for_other: bool = False
     turns: list[tuple[str, str]] = field(default_factory=list)
+    draft: Optional[PreferenceMemory] = None  # saved preferences plus lasting statements that are not saved
+    pending: Optional[Pending] = None
 
     def reset_search(self) -> None:
         self.search_text, self.constraints, self.masks, self.shown = "", [], set(), []
@@ -49,6 +52,26 @@ class Assistant:
     # ------------------------------------------------------------------ one turn
     def handle(self, session: Session, message: str) -> Reply:
         started, trace = time.perf_counter(), {}
+        asked, session.pending = session.pending, None
+        answer, rest = read_answer(message) if asked else (None, message)
+        if answer:
+            trace["answer"] = answer
+            reply = self._answered(session, asked, answer, rest, trace)
+        else:
+            reply = self._turn(session, message, trace)
+            if asked and asked.kind == "brand":
+                names = ", ".join(dict.fromkeys(o.value for o in asked.ops if o.value)) or "brand"
+                reply.text = f"I haven't filtered by {names}, because I wasn't sure what you meant.\n{reply.text}"
+        if session.pending:
+            trace["asked"] = session.pending.kind
+        elif reply.ask:
+            reply.text += "\n" + reply.ask
+        trace["ms"] = round((time.perf_counter() - started) * 1000, 1)
+        reply.trace = trace
+        session.turns += [("shopper", message), ("assistant", reply.text)]
+        return reply
+
+    def _turn(self, session: Session, message: str, trace: dict, unsaved: Optional[list[SlotOp]] = None) -> Reply:
         checked = check_frame(self._extract(session, message, trace), message, self.vocab)
         frame = checked.frame
         trace.update(frame=frame.model_dump(), dropped=checked.dropped, unknown=checked.unknown)
@@ -69,13 +92,83 @@ class Assistant:
         notes = [f"I don't have \"{v}\" in this catalog." for v in dict.fromkeys(checked.unknown)]
         notes += [f"I didn't catch your {kind} limit, so it isn't applied. Could you give it as a number, like \"{eg}\"?"
                   for kind, eg in (("price", "under $100"), ("rating", "4 stars")) if kind in checked.unread]
-        notes += self._apply(session, frame)
+        at, unsaved = self.memory.clock(), list(unsaved or [])
+        held = [o for o in frame.ops if o.slot == "brand"] if self.unsure_of_brand(session, message, frame, trace) else []
+        frame = frame.model_copy(update={"ops": [o for o in frame.ops if o not in held]})
+        notes += self._apply(session, frame, at, unsaved)
+        if held:
+            session.search_text = self._joined(session.search_text, frame.search_text)
+            if not all(o.durable for o in held):
+                held = [o.model_copy(update={"durable": False}) for o in held]
+            session.pending = Pending("brand", held, at, frame, message, unsaved)
+            return Reply("\n".join([*notes, self._brand_question(held, session.for_other)]))
+        return self._finish(session, frame, message, trace, notes, at, unsaved)
+
+    def _finish(self, session: Session, frame: TurnFrame, message: str, trace: dict, notes: list[str], at: float, unsaved: list[SlotOp]) -> Reply:
+        """Route the request, then ask about saving if there is anything new to save."""
         reply = self._route(session, frame, message, trace)
+        changes = self._try(session, unsaved, at)
+        if changes and frame.intent != "forget_all":
+            session.pending = Pending("save", unsaved, at)
+            question = f"Should I save this for next time: {'; '.join(changes)}? (yes / no) It already applies to this visit."
+            reply.text = question if frame.intent == "preference" and not reply.cards and not session.category else f"{reply.text}\n{question}"
         reply.text = "\n".join([*notes, reply.text]).strip()
-        trace["ms"] = round((time.perf_counter() - started) * 1000, 1)
-        reply.trace = trace
-        session.turns += [("shopper", message), ("assistant", reply.text)]
         return reply
+
+    # ------------------------------------------------------------------ asking first
+    def unsure_of_brand(self, session: Session, message: str, frame: TurnFrame, trace: dict) -> bool:
+        """Two readers must agree about brands, or the rules must have understood every word (ASK-3)."""
+        brands = lambda f: {(o.action, o.value) for o in f.ops if o.slot == "brand"}
+        active = {c.value for c in self.effective(session)[0] if c.slot == "brand"}
+        if not any(a != "clear" or (active if v is None else v in active) for a, v in brands(frame)):
+            return False
+        by_rules = self.rules.extract(message, Context())
+        if trace["understood_by"] == "rules":
+            return not self.rules.explains(message, by_rules)
+        return brands(frame) != brands(check_frame(by_rules, message, self.vocab).frame)
+
+    @staticmethod
+    def _brand_question(ops: list[SlotOp], for_other: bool) -> str:
+        parts = []
+        for action, words in (("require", "show only {}"), ("avoid", "leave out {}"), ("prefer", "favor {}"), ("clear", "stop filtering by {}")):
+            if named := [o.value or "brand" for o in ops if o.action == action]:
+                parts.append(words.format((" or " if action != "clear" else " and ").join(named)))
+        lasting = all(o.durable for o in ops) and not for_other
+        return f"I want to be sure about the brand. Should I {' and '.join(parts)}{' from now on' if lasting else ''}? ({'yes / just this time / no' if lasting else 'yes / no'})"
+
+    def _answered(self, session: Session, asked: Pending, answer: str, rest: str, trace: dict) -> Reply:
+        notes: list[str] = []
+        lasting = [o for o in asked.ops if o.durable and not session.for_other]
+        if answer == "qualified":
+            notes.append("I wasn't sure which part you meant, so I changed nothing. Please tell me again, one thing at a time.")
+            return Reply(notes[0])
+        if asked.kind == "save":
+            notes += self._save(session, lasting, asked.at) if answer == "yes" else ["OK, for this visit only."]
+        elif answer == "yes" and lasting:
+            self._apply(session, TurnFrame(intent="search", ops=lasting), asked.at, [])
+            notes += self._save(session, lasting, asked.at)
+        elif answer in ("yes", "once"):
+            now_only = [o.model_copy(update={"durable": False}) for o in asked.ops]
+            self._apply(session, TurnFrame(intent="search", ops=now_only), asked.at, [])
+        else:
+            notes.append("OK, I won't filter by that brand." if len(asked.ops) == 1 else "OK, I won't filter by those brands.")
+        if rest:
+            reply = self._turn(session, rest, trace, asked.then_save)
+            reply.text = "\n".join([*notes, reply.text])
+            return reply
+        if asked.frame:
+            return self._finish(session, asked.frame, asked.message, trace, notes, asked.at, asked.then_save)
+        if not session.category and not session.search_text:
+            notes.append("What would you like to look for?")
+        return Reply("\n".join(notes))
+
+    def _try(self, session: Session, ops: list[SlotOp], at: float) -> list[str]:
+        """What saving these would change, worded for the shopper. Touches nothing."""
+        trial = self.memory.snapshot(session.user_id) if ops else None
+        return [text for op in ops for text in self._record(trial, session, op, at)]
+
+    def _save(self, session: Session, ops: list[SlotOp], at: float) -> list[str]:
+        return [f"Saved: {text}." for op in ops for text in self._record(self.memory, session, op, at)]
 
     def _extract(self, session: Session, message: str, trace: dict) -> TurnFrame:
         ctx = Context(session.category, session.search_text, [c.label() for c in session.constraints],
@@ -93,8 +186,9 @@ class Assistant:
             return by_rules
 
     # ------------------------------------------------------------------ state changes
-    def _apply(self, session: Session, frame: TurnFrame) -> list[str]:
-        notes, now, fresh = [], self.memory.clock(), set()
+    def _apply(self, session: Session, frame: TurnFrame, at: float, unsaved: list[SlotOp]) -> list[str]:
+        """Apply operations to this visit. Lasting ones are added to `unsaved`, to be asked about."""
+        notes, fresh = [], set()
         for op in frame.ops:
             if op.value == "cheaper":
                 pool = [session.shown[i - 1] for i in frame.product_refs if 0 < i <= len(session.shown)] or session.shown
@@ -103,35 +197,41 @@ class Assistant:
                     notes.append("Cheaper than what? Show me a price or an item to beat.")
                     continue
                 op = op.model_copy(update={"value": f"{min(c.offer.price for c in pool) - 0.01:.2f}", "durable": False})
-            if op.durable and not session.for_other:
-                notes += self._remember(session, op, now)
-            else:
+            if not op.durable or session.for_other:
                 self._constrain(session, op, fresh)
+                continue
+            # The lasting statement now speaks for this slot, so drop session state that would hide it.
+            same = lambda slot, value: slot == op.slot and (op.slot in SINGLE_VALUED or op.value is None or value in (None, op.value))
+            session.constraints = [c for c in session.constraints if not same(c.slot, c.value)]
+            session.masks = {m for m in session.masks if not same(*m)}
+            session.draft = session.draft or self.memory.snapshot(session.user_id)
+            self._record(session.draft, session, op, at)
+            if op.action == "clear" and re.match(r"(?:please )?(?:forget|stop)\b", op.evidence.strip().lower()):
+                notes += self._save(session, [op], at)
+            else:
+                unsaved.append(op)
         return notes
 
-    def _remember(self, session: Session, op: SlotOp, now: float) -> list[str]:
-        scope = op.applies_to or ""
+    @staticmethod
+    def _record(memory: PreferenceMemory, session: Session, op: SlotOp, at: float) -> list[str]:
+        """Write one lasting statement to a memory (real, draft or trial) and describe what changed."""
+        user, scope = session.user_id, op.applies_to or ""
         if op.slot == "size" and op.value and not scope:
             scope = "group:" + next(g for g, s in SIZES.items() if op.value in s)
-        # The lasting statement now speaks for this slot, so drop session state that would hide it.
-        same = lambda slot, value: slot == op.slot and (op.slot in SINGLE_VALUED or op.value is None or value in (None, op.value))
-        session.constraints = [c for c in session.constraints if not same(c.slot, c.value)]
-        session.masks = {m for m in session.masks if not same(*m)}
         kw = dict(scope=scope, evidence=op.evidence, session_id=session.id)
         if op.action == "clear":
-            touched = self.memory.retract(session.user_id, op.slot, op.value, **kw)
-            implied = {m for p in self.memory.current(session.user_id) if p.slot == "material" and p.polarity == "avoid" for m in MADE_OF.get(p.value, [])}
+            implied = {m for p in memory.current(user) if p.slot == "material" and p.polarity == "avoid" for m in MADE_OF.get(p.value, [])}
+            touched = memory.retract(user, op.slot, op.value, **kw)
             if not touched and op.slot == "material" and op.value in implied:
-                touched = [self.memory.state(session.user_id, op.slot, op.value, "allow", at=now, **kw)]
-                return [f"Noted: {touched[0].label()}."]
+                return [memory.state(user, op.slot, op.value, "allow", at=at, **kw).label()]
             where = f" for {op.applies_to}" if op.applies_to else ""
-            return [f"Updated: I'll stop applying \"{p.label()}\"{where}." for p in touched]
-        before = {p.id for p in self.memory.current(session.user_id)}
-        p = self.memory.state(session.user_id, op.slot, op.value, op.action, at=now, **kw)
+            return [f"stop applying \"{p.label()}\"{where}" for p in touched]
+        before = {p.id for p in memory.current(user)}
+        p = memory.state(user, op.slot, op.value, op.action, at=at, **kw)
         if p.id in before:
             return []
-        old = [h.label() for h in self.memory.history(session.user_id) if h.superseded_by == p.id]
-        return [f"Noted: {p.label()}." + (f" This replaces \"{', '.join(old)}\"." if old else "")]
+        old = [h.label() for h in memory.history(user) if h.superseded_by == p.id]
+        return [p.label() + (f" (replaces \"{', '.join(old)}\")" if old else "")]
 
     @staticmethod
     def _constrain(session: Session, op: SlotOp, fresh: set[str]) -> None:
@@ -150,7 +250,9 @@ class Assistant:
     def effective(self, session: Session) -> tuple[list[Constraint], list[str]]:
         """Session constraints plus whatever memory they do not override."""
         now, notes = list(session.constraints), []
-        saved = [] if session.for_other else self.memory.applicable(session.user_id, session.category)
+        saved = [] if session.for_other else (session.draft or self.memory).applicable(session.user_id, session.category)
+        key = lambda p: (p.slot, p.value, p.polarity, p.scope)
+        really_saved = {key(p) for p in self.memory.current(session.user_id)}
         allowed = {p.value for p in saved if p.slot == "material" and p.polarity == "allow"}
         for p in saved:
             if p.polarity == "allow":
@@ -166,16 +268,16 @@ class Assistant:
                     clash = clash or [c for c in session.constraints if c.slot == "price_max" and float(c.value) < float(p.value)]
                 if clash:
                     if clash[0].value != p.value:
-                        notes.append(f"Using {clash[0].label()} for this search instead of your usual {p.label()}.")
+                        notes.append(f"Using {clash[0].label()} for this search instead of {'your usual ' if key(p) in really_saved else ''}{p.label()}.")
                     continue
             else:
                 if any(c.value == p.value for c in same_slot):
                     if p.polarity == "avoid" and any(c.value == p.value and c.polarity != "avoid" for c in same_slot):
-                        notes.append(f"You usually avoid {p.value}, so I'm making an exception for this search.")
+                        notes.append(f"You {'usually avoid' if key(p) in really_saved else 'said no'} {p.value}, so I'm making an exception for this search.")
                     continue
                 if p.polarity != "avoid" and p.slot != "feature" and any(c.polarity == "require" for c in same_slot):
                     continue
-            now.append(Constraint(p.slot, p.value, p.polarity, "memory", p.evidence))
+            now.append(Constraint(p.slot, p.value, p.polarity, "memory" if key(p) in really_saved else "visit", p.evidence))
         spoken = {c.value for c in now if c.slot == "material"} | allowed | {v for s, v in session.masks if s == "material"}
         for c in [c for c in now if c.slot == "material" and c.polarity == "avoid"]:
             now += [Constraint("material", m, "avoid", c.source, c.evidence) for m in MADE_OF.get(c.value, []) if m not in spoken]
@@ -185,12 +287,15 @@ class Assistant:
     def _route(self, session: Session, frame: TurnFrame, message: str, trace: dict) -> Reply:
         if frame.intent == "show_preferences":
             prefs = self.memory.current(session.user_id)
-            if not prefs:
-                return Reply("I don't have any saved preferences for you yet.")
-            return Reply("Here's what I remember:\n" + "\n".join(f"- {p.label()}  (you said: \"{p.evidence}\")" for p in prefs))
+            known = {(p.slot, p.value, p.polarity, p.scope) for p in prefs}
+            visit = [p for p in session.draft.current(session.user_id) if (p.slot, p.value, p.polarity, p.scope) not in known] if session.draft else []
+            line = lambda p: f"- {p.label()}  (you said: \"{p.evidence}\")"
+            text = "\n".join(["Here's what I remember:", *map(line, prefs)]) if prefs else "I don't have any saved preferences for you yet."
+            return Reply("\n".join([text, *(["For this visit only:", *map(line, visit)] if visit else [])]))
         if frame.intent == "forget_all":
             n = self.memory.retract_all(session.user_id)
             session.reset_search()
+            session.draft = None
             return Reply(f"Done. I've stopped using {n} saved preference{'s' * (n != 1)}.")
         if frame.intent in ("compare", "details"):
             return self._inspect(session, frame)
@@ -216,9 +321,12 @@ class Assistant:
                          + ("In stock." if sizes == ["one size"] else f"In stock: {', '.join(sorted(sizes, key=order.index)) or 'none'}."))
         return Reply("\n".join(lines), cards)
 
+    @staticmethod
+    def _joined(old: str, new: str) -> str:
+        return " ".join([*old.split(), *(w for w in new.split() if w not in old.split())])
+
     def _search(self, session: Session, frame: TurnFrame, message: str, trace: dict) -> Reply:
-        extra = [w for w in frame.search_text.split() if w not in session.search_text.split()]
-        session.search_text = " ".join([session.search_text, *extra]).strip()
+        session.search_text = self._joined(session.search_text, frame.search_text)
         constraints, notes = self.effective(session)
         if not session.category and not session.search_text and not constraints:
             return Reply("What kind of product are you after, and what will you use it for?")
@@ -236,6 +344,8 @@ class Assistant:
         remembered = [c.label() for c in constraints if c.source == "memory"]
         if remembered:
             notes.append(f"From your saved preferences: {', '.join(remembered)}.")
+        if this_visit := [c.label() for c in constraints if c.source == "visit"]:
+            notes.append(f"For this visit: {', '.join(this_visit)}.")
         session.shown = cards
         if not cards:
             return Reply("\n".join([*notes, self._no_match(session.category, constraints)]))
@@ -243,10 +353,10 @@ class Assistant:
         intro = self._write(message, constraints, cards, trace) or f"Here {'are' if len(cards) > 1 else 'is'} {len(cards)} that fit{'s' * (len(cards) == 1)}:"
         lines = [f"{i}. {' | '.join([c.product.name, c.offer.price_label(), *c.product.summary()])}\n   {c.reason}"
                  for i, c in enumerate(cards, 1)]
-        ask = []
+        ask = ""
         if SIZE_GROUP.get(session.category or "") and not any(c.slot == "size" for c in constraints):
-            ask = ["What size? I'll check that it's in stock."]
-        return Reply("\n".join([*notes, intro, *lines, *ask]), cards)
+            ask = "What size? I'll check that it's in stock."
+        return Reply("\n".join([*notes, intro, *lines]), cards, ask)
 
     def _verify(self, ranked: list[Card], category: Optional[str], constraints: list[Constraint]) -> tuple[list[Card], dict[str, list[str]]]:
         """Re-read live data and re-check every hard constraint; refill from the ranking if something fails."""

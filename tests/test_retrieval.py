@@ -62,6 +62,7 @@ def test_size_means_in_stock(small):
 def test_no_leather_excludes_suede_until_told_otherwise(say):
     r = say("I never wear leather, show me hiking boots")
     assert {c.product.material for c in r.cards} == {"nylon"} and "no suede" in r.text
+    say("yes")
     r = say("I'm fine with suede these days")
     assert ("material", "suede", "avoid", "memory") not in r.trace["constraints"]
     assert ("material", "leather", "avoid", "memory") in r.trace["constraints"]

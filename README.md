@@ -8,15 +8,18 @@ An LLM is used to understand messages. Ordinary code handles filters, memory, ra
 
 ```
 you> I'm a size 10 and I never wear leather
-Noted: no leather.
-Noted: size 10 (for shoes).
+Should I save this for next time: no leather; size 10 (for shoes)? (yes / no) It already applies to this visit.
+
+you> yes
+Saved: no leather.
+Saved: size 10 (for shoes).
 
 you> show me waterproof hiking boots under $200
 From your saved preferences: no leather, size 10, no suede.
 Here are 4 that fit: ...
 
-you> I've gone up to a size 11
-Noted: size 11 (for shoes). This replaces "size 10 (for shoes)".
+you> Bramblewood boots gave me blisters, never again
+I want to be sure about the brand. Should I leave out Bramblewood from now on? (yes / just this time / no)
 ```
 
 ## Quick start
@@ -78,6 +81,7 @@ message ─► understand ─► check ─► update memory ─► filter ─►
 
 - **Understanding.** Simple messages are parsed by rules in under a millisecond. The rest go to the LLM. Every extracted preference must quote your actual words, or it is thrown away.
 - **Memory.** Preferences have a start, an end and a link to what replaced them. The current one is found by key and time, not by text similarity.
+- **Asking first.** Nothing you say is saved until you say yes. If the LLM and the rules read a brand differently, it asks before searching.
 - **Filtering first.** Hard limits are applied before search, on live price and stock.
 - **Verification.** Before replying, live data is read again and every rule is re-checked by separate code.
 - **No silent compromises.** If nothing fits, it says how many products each single relaxation would unlock.
@@ -90,6 +94,7 @@ This project is spec-driven. Numbered requirements live in [`specs/`](specs/READ
 pytest
 python -m evals.run_eval
 python -m evals.compare_models ollama:qwen3.5:9b ollama:gemma4:12b   # understanding, several models
+python -m evals.confirm ollama:qwen3.5:9b                             # what asking first catches
 python -m evals.search_real --neural                                 # search, against human ratings
 ```
 
@@ -126,13 +131,25 @@ Messages read exactly right. The *new* cases were written before any model saw t
 
 The models are close, so speed is the clearer reason for the default. **About 3 in 10 of the new indirect messages are still misread in some way.** Many misses are about whether a preference is lasting or only for now, but some reverse the meaning. This is the weakest part of the system.
 
+### Asking first
+
+With `qwen3.5:9b`, on 76 messages (16 of them new, written to be about brands):
+
+| Check | Result |
+|---|---|
+| Misread brands that would have changed the results | 2, both now questioned first |
+| Correctly read brands that were questioned anyway | 12 of 22 |
+| Messages where something wrong would have been saved | 4, all now need a yes |
+
+The price is extra questions: just over half of the correct brand readings still trigger one, mostly indirect phrasing such as "done with Aerolith for good". Two misreadings is a small sample. If the LLM and the rules make the same mistake about a brand, no question is asked. Misread colors, materials and features are not questioned unless they would be saved.
+
 ### Everything else
 
 On the synthetic catalog, with no LLM:
 
 | Check | Result |
 |---|---|
-| Hard-rule violations among 1,243 products shown | 0 |
+| Hard-rule violations among 1,322 products shown | 0 |
 | Finds a match when one exists: filter first / search first | 100% / 19% |
 | Uses the current size after 8 successive statements: versioned memory / similarity search | 100% / 12% |
 

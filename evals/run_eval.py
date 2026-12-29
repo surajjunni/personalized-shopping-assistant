@@ -57,7 +57,9 @@ def supersession(bot, chains: int = 60) -> dict:
             sizes, user = rng.sample(range(6, 14), depth), f"chain-{depth}-{i}"
             said = [rng.choice(forms).format(s) for s in sizes]
             for text in said:
-                bot.handle(Session(user), text)
+                visit = Session(user)
+                bot.handle(visit, text)
+                bot.handle(visit, "yes")
             got = [c.value for c in bot.effective(Session(user, category="sneakers"))[0] if c.slot == "size"]
             ok += got == [str(sizes[-1])]
             scores = emb.documents(said) @ emb.query("what shoe size does the shopper wear")
@@ -104,7 +106,7 @@ def constraint_safety(bot, sessions: int = 80) -> dict:
     ms = []
     for i in range(sessions):
         s = Session(f"safe-{i}")
-        turns = [f"I never wear {rng.choice(v['material'])}", f"I'm a size {rng.choice(v['size'])}", f"show me {rng.choice(v['category'])}",
+        turns = [f"I never wear {rng.choice(v['material'])}", rng.choice(["yes", "no"]), f"I'm a size {rng.choice(v['size'])}", f"show me {rng.choice(v['category'])}",
                  f"under ${rng.randint(60, 250)}", f"in {rng.choice(v['color'])} or {rng.choice(v['color'])}", "cheaper", "any color is fine"]
         for t in turns:
             r = bot.handle(s, t)

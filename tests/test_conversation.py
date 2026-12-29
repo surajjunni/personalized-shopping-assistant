@@ -29,7 +29,7 @@ def test_refine_then_change_category(say):
 
 @pytest.mark.spec("CON-3")
 def test_session_overrides_memory_without_changing_it(bot, say):
-    say("I never wear leather and I'm a size 10")
+    say("I never wear leather and I'm a size 10"); say("yes")
     r = say("leather sneakers this time")
     assert "exception" in r.text and all(c.product.material == "leather" for c in r.cards) and r.cards
     assert {p.label() for p in bot.memory.current("u1")} == {"no leather", "size 10 (for shoes)"}
@@ -47,7 +47,7 @@ def test_durable_change_mid_search_takes_effect(say):
 
 @pytest.mark.spec("CON-4")
 def test_gift_mode_neither_reads_nor_writes_memory(bot, say):
-    say("I'm a size 10 and I never wear leather")
+    say("I'm a size 10 and I never wear leather"); say("yes")
     assert cons(say("sneakers for my dad")) == set()
     say("I love red")
     assert not any(p.value == "red" for p in bot.memory.current("u1"))
@@ -62,8 +62,10 @@ def test_asks_when_there_is_nothing_to_go_on(say):
 
 @pytest.mark.spec("CON-6", "CON-7")
 def test_writes_are_echoed_and_use_is_disclosed(say):
-    assert "Noted: size 10" in say("I'm a size 10").text
+    say("I'm a size 10")
+    assert "Saved: size 10" in say("yes").text
     assert 'replaces "size 10' in say("I'm now a size 11").text
+    assert "Saved: size 11" in say("yes").text
     r = say("running shoes", Session("u1"))
     assert "From your saved preferences: size 11" in r.text and all(c.offer.stock["11"] > 0 for c in r.cards)
 
@@ -108,6 +110,6 @@ def test_cheaper_with_nothing_shown_asks(say):
 
 
 def test_forget_all(bot, say):
-    say("I love blue")
+    say("I love blue"); say("yes")
     assert "stopped using 1" in say("forget everything about me").text
     assert bot.memory.current("u1") == []
